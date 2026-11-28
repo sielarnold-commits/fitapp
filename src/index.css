@@ -5,12 +5,19 @@
   --muted: #8a8a96;
   --accent: #c6ff3d;
   --line: #26262e;
+  color-scheme: dark;
 }
 
 * {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
+  scrollbar-width: thin;
+  scrollbar-color: #2e2e38 transparent;
 }
+
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #2e2e38; border-radius: 6px; }
 
 html,
 body,
@@ -21,6 +28,8 @@ body,
   color: var(--text);
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
+
+button { font-family: inherit; }
 
 .app {
   max-width: 560px;
@@ -61,10 +70,7 @@ body,
   color: var(--muted);
 }
 
-.placeholder-icon {
-  font-size: 56px;
-  margin-bottom: 12px;
-}
+.placeholder-icon { font-size: 56px; margin-bottom: 12px; }
 
 .segmented {
   display: flex;
@@ -86,10 +92,7 @@ body,
   cursor: pointer;
 }
 
-.segmented button.active {
-  background: var(--accent);
-  color: #0f0f12;
-}
+.segmented button.active { background: var(--accent); color: #0f0f12; }
 
 .tabbar {
   display: flex;
@@ -110,17 +113,356 @@ body,
   font-size: 11px;
 }
 
-.tab-icon {
-  font-size: 22px;
-  filter: grayscale(1);
+.tab-icon { font-size: 22px; filter: grayscale(1); opacity: 0.7; }
+.tab.active { color: var(--accent); }
+.tab.active .tab-icon { filter: none; opacity: 1; }
+
+/* ===== Опрос ===== */
+.onb-top { display: flex; justify-content: space-between; align-items: center; }
+.mini-lang { display: flex; gap: 4px; }
+
+.mini-lang button {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mini-lang button.active { background: var(--accent); color: #0f0f12; border-color: var(--accent); }
+
+.progress {
+  height: 4px;
+  background: var(--line);
+  margin: 0 20px;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.progress-bar { height: 100%; background: var(--accent); transition: width 0.3s; }
+
+.q { font-size: 26px; line-height: 1.2; margin: 24px 0 16px; }
+.hint { color: var(--muted); margin: -8px 0 16px; font-size: 14px; }
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 16px;
+  margin-bottom: 10px;
+  background: var(--card);
+  border: 2px solid transparent;
+  border-radius: 14px;
+  color: var(--text);
+  font-size: 16px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.choice.selected { border-color: var(--accent); background: #20241a; }
+.choice-icon { font-size: 26px; }
+
+.days { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+
+.day {
+  padding: 18px 0;
+  background: var(--card);
+  border: 2px solid transparent;
+  border-radius: 14px;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.day.selected { border-color: var(--accent); background: #20241a; color: var(--accent); }
+
+.textarea {
+  width: 100%;
+  padding: 14px;
+  background: var(--card);
+  color: var(--text);
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  font-size: 16px;
+  font-family: inherit;
+  resize: none;
+}
+
+.textarea:focus { outline: none; border-color: var(--accent); }
+
+.onb-footer { display: flex; gap: 10px; padding: 12px 20px calc(16px + env(safe-area-inset-bottom)); }
+
+.btn { padding: 16px; border-radius: 14px; border: 0; font-size: 16px; font-weight: 700; cursor: pointer; }
+.btn.primary { flex: 1; background: var(--accent); color: #0f0f12; }
+.btn.primary:disabled { opacity: 0.3; cursor: default; }
+.btn.ghost { background: var(--card); color: var(--text); }
+.btn.wide { width: 100%; margin-top: 20px; }
+
+.card { background: var(--card); border-radius: 14px; padding: 6px 16px; }
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.row:last-child { border-bottom: 0; }
+.row-label { color: var(--muted); flex-shrink: 0; }
+.row-value { text-align: right; }
+
+/* ===== Часть 3: тренировки ===== */
+
+.fade {
+  animation: fadeIn 0.25s ease-out;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fade { animation: none; }
+}
+
+.hello {
+  font-size: 28px;
+  margin: 12px 0 4px;
+}
+
+.hello-goal {
+  margin: 0 0 20px;
+  color: var(--muted);
+}
+
+.hello-goal b {
+  color: var(--text);
+}
+
+.hero {
+  background: var(--accent);
+  color: #0f0f12;
+  border-radius: 20px;
+  padding: 20px;
+}
+
+.hero-tag {
+  font-size: 14px;
+  font-weight: 700;
   opacity: 0.7;
 }
 
-.tab.active {
+.hero-title {
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.1;
+  margin: 6px 0 14px;
+}
+
+.hero .chip {
+  background: rgba(15, 15, 18, 0.12);
+  color: #0f0f12;
+}
+
+.btn.dark {
+  background: #0f0f12;
   color: var(--accent);
 }
 
-.tab.active .tab-icon {
-  filter: none;
-  opacity: 1;
+.btn.dark:disabled {
+  opacity: 0.55;
+  cursor: default;
 }
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  background: var(--card);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 20px;
+}
+
+.chip.accent {
+  background: #20241a;
+  color: var(--accent);
+}
+
+.list-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 14px 16px;
+  margin-bottom: 10px;
+  background: var(--card);
+  border: 0;
+  border-radius: 14px;
+  color: var(--text);
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.list-row.static {
+  cursor: default;
+}
+
+.list-day {
+  min-width: 40px;
+  font-weight: 800;
+  color: var(--accent);
+}
+
+.list-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.list-title {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.list-sub {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.list-arrow {
+  font-size: 22px;
+  color: var(--muted);
+}
+
+.total-line {
+  text-align: center;
+  color: var(--muted);
+  font-size: 14px;
+  margin-top: 24px;
+}
+
+.total-line b {
+  color: var(--accent);
+}
+
+.back-link {
+  background: none;
+  border: 0;
+  color: var(--accent);
+  font-size: 16px;
+  font-weight: 600;
+  padding: 8px 0;
+  cursor: pointer;
+}
+
+.progress.slim {
+  margin: 14px 0 16px;
+}
+
+.ex-card {
+  display: grid;
+  grid-template-columns: 64px 1fr 40px;
+  gap: 12px;
+  align-items: start;
+  background: var(--card);
+  border: 2px solid transparent;
+  border-radius: 16px;
+  padding: 12px;
+  margin-bottom: 10px;
+  transition: border-color 0.2s, opacity 0.2s;
+}
+
+.ex-card.done {
+  border-color: var(--accent);
+  opacity: 0.7;
+}
+
+.ex-visual {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 64px;
+  background: #20241a;
+  border-radius: 12px;
+  color: var(--muted);
+}
+
+.ex-emoji {
+  font-size: 26px;
+}
+
+.ex-visual small {
+  font-size: 10px;
+}
+
+.ex-name {
+  font-size: 16px;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.ex-tip {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.check {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  background: transparent;
+  color: #0f0f12;
+  font-size: 18px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.check.on {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.sticky-actions {
+  position: sticky;
+  bottom: 0;
+  padding: 12px 0 4px;
+  background: linear-gradient(to top, var(--bg) 70%, transparent);
+}
+
+/* ===== Тренер ===== */
+.coach {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  background: var(--card);
+  border-left: 4px solid var(--accent);
+  border-radius: 14px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+}
+
+.coach-ava { font-size: 28px; line-height: 1; }
+.coach-name { font-size: 12px; font-weight: 700; color: var(--accent); margin-bottom: 4px; letter-spacing: 0.5px; }
+.coach-text { font-size: 15px; line-height: 1.4; }
+.coach-why { margin-top: 8px; font-size: 13px; color: var(--muted); font-style: italic; }
