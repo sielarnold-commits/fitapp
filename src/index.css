@@ -466,3 +466,212 @@ button { font-family: inherit; }
 .coach-name { font-size: 12px; font-weight: 700; color: var(--accent); margin-bottom: 4px; letter-spacing: 0.5px; }
 .coach-text { font-size: 15px; line-height: 1.4; }
 .coach-why { margin-top: 8px; font-size: 13px; color: var(--muted); font-style: italic; }
+
+/* ===== Часть 4: подходы, вес, таймер ===== */
+.ex2 {
+  grid-template-columns: 64px 1fr;
+}
+
+.wbox {
+  margin-top: 12px;
+  padding: 10px 12px;
+  background: #14141a;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.stepper-label {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.stepper-ctl {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.stepper-ctl button {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 0;
+  background: var(--line);
+  color: var(--text);
+  font-size: 20px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.stepper-ctl input {
+  width: 64px;
+  height: 36px;
+  text-align: center;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 16px;
+  font-weight: 700;
+  font-family: inherit;
+}
+
+.stepper-ctl input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.wtotal {
+  font-size: 13px;
+  color: var(--muted);
+  text-align: right;
+}
+
+.wtotal b {
+  color: var(--accent);
+  font-size: 15px;
+}
+
+.whint {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.setsrow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.setbtn {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  border: 2px solid var(--line);
+  background: transparent;
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.setbtn.sel {
+  border-color: var(--accent);
+}
+
+.setbtn.on.hard { background: #3a2418; border-color: #ff8a4c; }
+.setbtn.on.ok { background: #26262e; border-color: #8a8a96; }
+.setbtn.on.easy { background: #20241a; border-color: var(--accent); }
+
+.picker {
+  margin-top: 12px;
+  padding: 12px;
+  background: #14141a;
+  border-radius: 12px;
+  animation: fadeIn 0.2s ease-out;
+}
+
+.picker-q {
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+
+.rates {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.rate {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 0;
+  border-radius: 12px;
+  border: 2px solid var(--line);
+  background: var(--card);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.rate span { font-size: 24px; }
+.rate.hard:active { border-color: #ff8a4c; }
+.rate.ok:active { border-color: #8a8a96; }
+.rate.easy:active { border-color: var(--accent); }
+
+.picker-links {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+}
+
+.linkbtn {
+  background: none;
+  border: 0;
+  color: var(--muted);
+  font-size: 13px;
+  cursor: pointer;
+  padding: 4px 0;
+}
+
+.rest {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--card);
+  border: 2px solid var(--accent);
+  border-radius: 14px;
+  padding: 12px 14px;
+  margin-bottom: 10px;
+}
+
+.rest.over {
+  background: #20241a;
+}
+
+.rest-main { flex: 1; }
+.rest-label { font-size: 12px; color: var(--muted); }
+.rest-time { font-size: 30px; font-weight: 800; color: var(--accent); line-height: 1.1; }
+.rest-text { flex: 1; font-weight: 700; color: var(--accent); }
+
+.rest-bar {
+  height: 4px;
+  background: var(--line);
+  border-radius: 4px;
+  margin-top: 6px;
+  overflow: hidden;
+}
+
+.rest-bar div {
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.25s linear;
+}
+
+.rest-btns { display: flex; flex-direction: column; gap: 6px; }
+
+.rest-btns button {
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 0;
+  background: var(--line);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
