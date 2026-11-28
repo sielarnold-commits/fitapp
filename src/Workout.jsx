@@ -4,7 +4,14 @@ import { useLang } from './i18n.jsx'
 import { EX_BY_ID } from './exercises.js'
 import { workoutTitle } from './plan.js'
 import { dateKey, loadWip, saveWip } from './history.js'
-import { weightKind, loadWeights, saveWeights, getWeight, totalKg } from './weights.js'
+import {
+  weightKind,
+  loadWeights,
+  saveWeights,
+  getWeight,
+  totalKg,
+  progressWeight,
+} from './weights.js'
 
 const ICONS = {
   chest: '🏋️',
@@ -88,6 +95,7 @@ export default function Workout({ plan, onFinish }) {
   const [picking, setPicking] = useState(null)
   const [rest, setRest] = useState(null)
   const [now, setNow] = useState(Date.now())
+  const [summary, setSummary] = useState(null)
 
   useEffect(() => {
     if (!rest || rest.over) return
@@ -146,31 +154,106 @@ export default function Workout({ plan, onFinish }) {
     if (doneEx < session.exercises.length && !window.confirm(t('finishConfirm'))) return
 
     let tonnage = 0
+    const newWeights = { ...weights }
+    const results = []
+
     const exercises = session.exercises.map((e) => {
-      const kg = totalKg(e.id, getWeight(weights, e.id))
+      const w = getWeight(weights, e.id)
+      const kg = totalKg(e.id, w)
       const ratings = getSets(e)
       const n = ratings.filter(Boolean).length
       if (kg > 0 && e.reps) tonnage += kg * e.reps * n
+
+      const kind = weightKind(e.id)
+      if (kind !== 'bw' && n > 0) {
+        let status = 'stay'
+        let to = kg
+        if (n < e.sets) {
+          status = 'partial'
+        } else if (ratings.every((r) => r === 'easy')) {
+          const nw = progressWeight(e.id, w)
+          newWeights[e.id] = nw
+          to = totalKg(e.id, nw)
+          status = 'up'
+        }
+        results.push({ id: e.id, status, from: kg, to })
+      }
       return { id: e.id, kg, reps: e.reps || null, seconds: e.seconds || null, sets: ratings }
     })
 
+    saveWeights(newWeights)
+    setWeights(newWeights)
+
+    const durationSec = startedAt ? Math.round((Date.now() - startedAt) / 1000) : 0
     onFinish({
       id: Date.now(),
       workoutId: session.id,
       type: session.type,
       variant: session.variant,
       dateKey: dateKey(),
-      durationSec: startedAt ? Math.round((Date.now() - startedAt) / 1000) : 0,
+      durationSec,
       doneCount: doneEx,
       total: session.exercises.length,
       setsDone: doneSets,
       tonnage: Math.round(tonnage),
       exercises,
     })
-    nav('/workouts')
+    setRest(null)
+    setSummary({ tonnage: Math.round(tonnage), durationSec, setsDone: doneSets, results })
   }
 
   const remaining = rest ? Math.max(0, Math.ceil((rest.endAt - now) / 1000)) : 0
+
+  if (summary) {
+    const mins = summary.durationSec > 0 ? Math.max(1, Math.round(summary.durationSec / 60)) : 0
+    return (
+      <div className="fade">
+        <h1 className="q">{t('summaryTitle')} 🎉</h1>
+        <div className="stats">
+          <div className="stat">
+            <b>{summary.tonnage}</b>
+            <span>{t('tonnageLbl')}</span>
+          </div>
+          <div className="stat">
+            <b>{summary.setsDone}</b>
+            <span>{t('setsWord')}</span>
+          </div>
+          <div className="stat">
+            <b>{mins || '–'}</b>
+            <span>{t('min')}</span>
+          </div>
+        </div>
+
+        {summary.results.length > 0 && (
+          <>
+            <h2 className="section-title" style={{ marginTop: 20 }}>
+              {t('nextTime')}
+            </h2>
+            {summary.results.map((r) => (
+              <div key={r.id} className={'res-row ' + r.status}>
+                <div className="res-name">{EX_BY_ID[r.id].n[lang]}</div>
+                <div className="res-info">
+                  {r.status === 'up' &&
+                    '⬆️ ' + t('weightUp') + ': ' + fmtKg(r.from) + ' → ' + fmtKg(r.to) + ' ' + t('kg')}
+                  {r.status === 'stay' &&
+                    '➡️ ' + t('stayWeight') + ': ' + fmtKg(r.from) + ' ' + t('kg')}
+                  {r.status === 'partial' &&
+                    '➡️ ' + t('partialSets') + ' · ' + fmtKg(r.from) + ' ' + t('kg')}
+                </div>
+              </div>
+            ))}
+            <p className="hint" style={{ marginTop: 12 }}>
+              {t('ruleHint')}
+            </p>
+          </>
+        )}
+
+        <button className="btn primary wide" onClick={() => nav('/workouts')}>
+          {t('summaryDone')}
+        </button>
+      </div>
+    )
+  }
 
   return (
     <div className="fade">

@@ -675,3 +675,119 @@ button { font-family: inherit; }
   font-weight: 700;
   cursor: pointer;
 }
+
+/* ===== Часть 5: итоги и графики ===== */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.stat {
+  background: var(--card);
+  border-radius: 14px;
+  padding: 14px 8px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.stat b {
+  font-size: 24px;
+  color: var(--accent);
+}
+
+.stat span {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.res-row {
+  background: var(--card);
+  border-left: 4px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-bottom: 8px;
+}
+
+.res-row.up { border-left-color: var(--accent); }
+.res-row.stay { border-left-color: #8a8a96; }
+.res-row.partial { border-left-color: #ff8a4c; }
+
+.res-name {
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.res-info {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.res-row.up .res-info {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.chart-card {
+  background: var(--card);
+  border-radius: 14px;
+  padding: 12px 8px 4px;
+}
+
+.chart-title {
+  font-size: 14px;
+  color: var(--muted);
+  font-weight: 600;
+  margin: 16px 0 8px;
+}
+
+.exchips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+}
+
+.exchip {
+  flex-shrink: 0;
+  padding: 8px 14px;
+  border-radius: 20px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.exchip.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #0f0f12;
+}
+
+.table {
+  margin-top: 14px;
+  background: var(--card);
+  border-radius: 14px;
+  padding: 4px 14px;
+}
+
+.trow {
+  display: grid;
+  grid-template-columns: 56px 1fr 1.4fr;
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.trow:last-child { border-bottom: 0; }
+
+.thead {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}

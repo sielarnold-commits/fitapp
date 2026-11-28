@@ -53,3 +53,13 @@ export function totalKg(exId, w) {
   if (kind === 'load') return w.kg
   return 0
 }
+
+const r2 = (x) => Math.round(x * 100) / 100
+
+// Автопрогрессия: штанга +1,25 кг на каждую сторону, остальное +1 кг
+export function progressWeight(exId, w) {
+  const kind = weightKind(exId)
+  if (kind === 'barbell') return { ...w, side: r2(w.side + 1.25) }
+  if (kind === 'load') return { ...w, kg: r2(w.kg + 1) }
+  return w
+}
