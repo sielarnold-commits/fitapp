@@ -11,6 +11,7 @@ import { generatePlan } from './plan.js'
 import { loadHistory, addHistory, clearWip, dateKey } from './history.js'
 import { computeStats, metAchievements, loadAch, saveAch } from './stats.js'
 import ProfileStats from './ProfileStats.jsx'
+import Notifications from './Notifications.jsx'
 import Confetti from './Confetti.jsx'
 
 function Placeholder({ icon, text }) {
@@ -42,6 +43,10 @@ function Profile({ profile, history, onReset }) {
   return (
     <div>
       <ProfileStats history={history} profile={profile} />
+
+      <div style={{ marginTop: 28 }}>
+        <Notifications />
+      </div>
 
       <h2 className="section-title" style={{ marginTop: 28 }}>{t('language')}</h2>
       <div className="segmented">

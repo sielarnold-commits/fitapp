@@ -4,6 +4,7 @@ import { nextSession, upcomingSessions, workoutTitle } from './plan.js'
 import { dateKey, loadWip } from './history.js'
 import { coachMessage } from './coach.js'
 import { computeStats } from './stats.js'
+import { loadNotif } from './notify.js'
 
 function Ring({ value, max }) {
   const r = 22
@@ -53,6 +54,7 @@ export default function Workouts({ profile, plan, history }) {
     doneToday,
     isTrainingToday: offset === 0,
     why: profile.why,
+    tone: loadNotif().tone,
     dateKey: dateKey(),
   })
 
