@@ -3,6 +3,8 @@ import { useNavigate, useParams, Navigate } from 'react-router-dom'
 import { useLang } from './i18n.jsx'
 import { EX_BY_ID } from './exercises.js'
 import { workoutTitle } from './plan.js'
+import Confetti from './Confetti.jsx'
+import { shareCard } from './share.js'
 import { dateKey, loadWip, saveWip } from './history.js'
 import {
   weightKind,
@@ -208,6 +210,7 @@ export default function Workout({ plan, onFinish }) {
     const mins = summary.durationSec > 0 ? Math.max(1, Math.round(summary.durationSec / 60)) : 0
     return (
       <div className="fade">
+        {summary.results.some((r) => r.status === 'up') && <Confetti />}
         <h1 className="q">{t('summaryTitle')} 🎉</h1>
         <div className="stats">
           <div className="stat">
@@ -248,7 +251,24 @@ export default function Workout({ plan, onFinish }) {
           </>
         )}
 
-        <button className="btn primary wide" onClick={() => nav('/workouts')}>
+        <button
+          className="btn ghost wide"
+          style={{ marginTop: 20 }}
+          onClick={() =>
+            shareCard({
+              title: workoutTitle(session, t),
+              stats: [
+                { value: String(summary.tonnage), label: t('tonnageLbl') },
+                { value: String(summary.setsDone), label: t('setsWord') },
+                { value: mins ? String(mins) : '–', label: t('min') },
+              ],
+              footer: new Date().toLocaleDateString(lang === 'ru' ? 'ru-RU' : 'en-GB'),
+            })
+          }
+        >
+          📤 {t('shareBtn')}
+        </button>
+        <button className="btn primary wide" style={{ marginTop: 12 }} onClick={() => nav('/workouts')}>
           {t('summaryDone')}
         </button>
       </div>

@@ -3,11 +3,36 @@ import { useLang } from './i18n.jsx'
 import { nextSession, upcomingSessions, workoutTitle } from './plan.js'
 import { dateKey, loadWip } from './history.js'
 import { coachMessage } from './coach.js'
+import { computeStats } from './stats.js'
+
+function Ring({ value, max }) {
+  const r = 22
+  const c = 2 * Math.PI * r
+  const p = Math.min(1, max ? value / max : 0)
+  return (
+    <svg width="56" height="56" viewBox="0 0 56 56">
+      <circle cx="28" cy="28" r={r} fill="none" stroke="#26262e" strokeWidth="6" />
+      <circle
+        cx="28"
+        cy="28"
+        r={r}
+        fill="none"
+        stroke="#c6ff3d"
+        strokeWidth="6"
+        strokeLinecap="round"
+        strokeDasharray={c}
+        strokeDashoffset={c * (1 - p)}
+        transform="rotate(-90 28 28)"
+      />
+    </svg>
+  )
+}
 
 export default function Workouts({ profile, plan, history }) {
   const { lang, t } = useLang()
   const nav = useNavigate()
 
+  const st = computeStats(history, profile)
   const nxt = nextSession(plan)
   if (!nxt) return null
   const { session, offset } = nxt
@@ -37,6 +62,25 @@ export default function Workouts({ profile, plan, history }) {
       <p className="hello-goal">
         {t('yourGoal')}: <b>{t('goal_' + profile.goal)}</b>
       </p>
+
+      <div className="strip">
+        <div className="strip-card">
+          <div className="strip-ico">🔥</div>
+          <div>
+            <div className="strip-num">{st.streak}</div>
+            <div className="strip-lbl">{t('streakLbl')}</div>
+          </div>
+        </div>
+        <div className="strip-card">
+          <div className="ring">
+            <Ring value={st.weekDone} max={st.weekGoal} />
+            <span>
+              {st.weekDone}/{st.weekGoal}
+            </span>
+          </div>
+          <div className="strip-lbl">{t('weekLbl')}</div>
+        </div>
+      </div>
 
       <div className="coach">
         <div className="coach-ava">🥊</div>

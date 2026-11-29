@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { Routes, Route, NavLink, Navigate } from 'react-router-dom'
 import { useLang } from './i18n.jsx'
 import Onboarding from './Onboarding.jsx'
@@ -8,7 +8,10 @@ import Progress from './Progress.jsx'
 import Measures from './Measures.jsx'
 import { loadProfile, saveProfile, clearProfile } from './store.js'
 import { generatePlan } from './plan.js'
-import { loadHistory, addHistory, clearWip } from './history.js'
+import { loadHistory, addHistory, clearWip, dateKey } from './history.js'
+import { computeStats, metAchievements, loadAch, saveAch } from './stats.js'
+import ProfileStats from './ProfileStats.jsx'
+import Confetti from './Confetti.jsx'
 
 function Placeholder({ icon, text }) {
   return (
@@ -28,7 +31,7 @@ function Row({ label, value }) {
   )
 }
 
-function Profile({ profile, onReset }) {
+function Profile({ profile, history, onReset }) {
   const { lang, setLang, t } = useLang()
 
   const equip = profile.equipment.includes('gym_full')
@@ -38,7 +41,9 @@ function Profile({ profile, onReset }) {
 
   return (
     <div>
-      <h2 className="section-title">{t('language')}</h2>
+      <ProfileStats history={history} profile={profile} />
+
+      <h2 className="section-title" style={{ marginTop: 28 }}>{t('language')}</h2>
       <div className="segmented">
         <button className={lang === 'ru' ? 'active' : ''} onClick={() => setLang('ru')}>
           Русский
@@ -68,6 +73,30 @@ export default function App() {
   const [profile, setProfile] = useState(() => loadProfile())
   const [history, setHistory] = useState(() => loadHistory())
   const plan = useMemo(() => (profile ? generatePlan(profile) : []), [profile])
+  const [toast, setToast] = useState(null)
+
+  // Новые достижения: сохраняем и показываем поздравление
+  useEffect(() => {
+    if (!profile) return
+    const met = metAchievements(computeStats(history, profile))
+    const stored = loadAch()
+    const map = { ...(stored || {}) }
+    const fresh = []
+    met.forEach((id) => {
+      if (!(id in map)) {
+        map[id] = dateKey()
+        fresh.push(id)
+      }
+    })
+    if (fresh.length || stored === null) saveAch(map)
+    if (fresh.length && stored !== null) setToast(fresh[0])
+  }, [history, profile])
+
+  useEffect(() => {
+    if (!toast) return
+    const id = setTimeout(() => setToast(null), 4500)
+    return () => clearTimeout(id)
+  }, [toast])
 
   if (!profile) {
     return (
@@ -95,6 +124,12 @@ export default function App() {
 
   return (
     <div className="app">
+      {toast && (
+        <div className="toast">
+          <Confetti />
+          🏆 {t('achToast')}: <b>{t('ach_' + toast)}</b>
+        </div>
+      )}
       <header className="topbar">{t('appName')}</header>
 
       <main className="content">
@@ -115,6 +150,7 @@ export default function App() {
             element={
               <Profile
                 profile={profile}
+                history={history}
                 onReset={() => {
                   clearProfile()
                   setProfile(null)
