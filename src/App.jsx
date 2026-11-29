@@ -5,6 +5,7 @@ import Onboarding from './Onboarding.jsx'
 import Workouts from './Workouts.jsx'
 import Workout from './Workout.jsx'
 import Progress from './Progress.jsx'
+import Measures from './Measures.jsx'
 import { loadProfile, saveProfile, clearProfile } from './store.js'
 import { generatePlan } from './plan.js'
 import { loadHistory, addHistory, clearWip } from './history.js'
@@ -108,7 +109,7 @@ export default function App() {
             element={<Workout plan={plan} onFinish={onFinishWorkout} />}
           />
           <Route path="/progress" element={<Progress history={history} />} />
-          <Route path="/measures" element={<Placeholder icon="📏" text={t('soonMeasures')} />} />
+          <Route path="/measures" element={<Measures />} />
           <Route
             path="/profile"
             element={
