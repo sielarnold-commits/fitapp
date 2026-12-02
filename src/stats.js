@@ -133,3 +133,28 @@ export function saveAch(map) {
     localStorage.setItem(AKEY, JSON.stringify(map))
   } catch (e) {}
 }
+
+// Календарь: последние nWeeks недель (Пн-Вс), ячейки идут по строкам, старые сверху
+export function calendar(history, profile, nWeeks = 5, today = new Date()) {
+  const t0 = startOfDay(today)
+  const monday = addDays(t0, -(dayOf(t0) - 1))
+  const trained = new Set(history.map((h) => h.dateKey))
+  const plan = new Set(profile.days || [])
+  const todayKey = dateKey(t0)
+  const out = []
+  for (let w = 0; w < nWeeks; w++) {
+    for (let i = 0; i < 7; i++) {
+      const d = addDays(monday, -(nWeeks - 1 - w) * 7 + i)
+      const key = dateKey(d)
+      out.push({
+        key,
+        num: d.getDate(),
+        on: trained.has(key),
+        future: d > t0,
+        planned: plan.has(dayOf(d)),
+        today: key === todayKey,
+      })
+    }
+  }
+  return out
+}

@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate, useParams, Navigate } from 'react-router-dom'
 import { useLang } from './i18n.jsx'
 import { EX_BY_ID } from './exercises.js'
-import { workoutTitle } from './plan.js'
+import { workoutTitle, nextSession } from './plan.js'
 import Confetti from './Confetti.jsx'
 import { shareCard } from './share.js'
 import { dateKey, loadWip, saveWip } from './history.js'
@@ -208,6 +208,20 @@ export default function Workout({ plan, onFinish }) {
 
   if (summary) {
     const mins = summary.durationSec > 0 ? Math.max(1, Math.round(summary.durationSec / 60)) : 0
+    const after = nextSession(plan, new Date(Date.now() + 86400000))
+    const fmtLong = (off) => {
+      const d = new Date()
+      d.setDate(d.getDate() + off)
+      const str = d.toLocaleDateString(lang === 'ru' ? 'ru-RU' : 'en-GB', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+      })
+      return str.charAt(0).toUpperCase() + str.slice(1)
+    }
+    const nextOff = after ? after.offset + 1 : 0
+    const rel =
+      nextOff === 1 ? t('tomorrow') : t('inDays') + ' ' + nextOff + ' ' + t('daysShort')
     return (
       <div className="fade">
         {summary.results.some((r) => r.status === 'up') && <Confetti />}
@@ -251,9 +265,18 @@ export default function Workout({ plan, onFinish }) {
           </>
         )}
 
+        {after && (
+          <div className="next-card" style={{ marginTop: 20 }}>
+            <div className="notif-label">{t('nextIs')}</div>
+            <b>{workoutTitle(after.session, t)}</b> · {fmtLong(nextOff)} · {rel}
+            <div className="hint" style={{ margin: '6px 0 0' }}>
+              {t('restRec')}
+            </div>
+          </div>
+        )}
         <button
           className="btn ghost wide"
-          style={{ marginTop: 20 }}
+          style={{ marginTop: 12 }}
           onClick={() =>
             shareCard({
               title: workoutTitle(session, t),

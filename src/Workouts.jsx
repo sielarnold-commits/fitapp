@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import { useLang } from './i18n.jsx'
-import { nextSession, upcomingSessions, workoutTitle } from './plan.js'
+import { nextSession, upcomingSessions, workoutTitle, weekdayNum } from './plan.js'
 import { dateKey, loadWip } from './history.js'
 import { coachMessage } from './coach.js'
 import { computeStats } from './stats.js'
@@ -44,6 +44,28 @@ export default function Workouts({ profile, plan, history }) {
   const wip = loadWip()
   const inProgress = !!wip && wip.workoutId === session.id
   const later = upcomingSessions(plan, session)
+
+  const fmtLong = (off) => {
+    const d = new Date()
+    d.setDate(d.getDate() + off)
+    const str = d.toLocaleDateString(lang === 'ru' ? 'ru-RU' : 'en-GB', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+    })
+    return str.charAt(0).toUpperCase() + str.slice(1)
+  }
+  const rel = (off) =>
+    off === 0
+      ? t('today')
+      : off === 1
+        ? t('tomorrow')
+        : t('inDays') + ' ' + off + ' ' + t('daysShort')
+  const offOf = (s) => ((s.day - weekdayNum() + 7) % 7) || 7
+
+  const after = doneToday ? nextSession(plan, new Date(Date.now() + 86400000)) : null
+  const heroTag =
+    offset === 0 ? t('today') : t('nextIs') + ': ' + fmtLong(offset) + ' · ' + rel(offset)
 
   let btnText = t('startWorkout')
   if (doneToday) btnText = '✓ ' + t('doneToday')
@@ -95,7 +117,7 @@ export default function Workouts({ profile, plan, history }) {
 
       <div className="hero">
         <div className="hero-tag">
-          {offset === 0 ? t('today') : t('nextWorkout') + ' · ' + t('d' + session.day)}
+          {heroTag}
         </div>
         <div className="hero-title">{workoutTitle(session, t)}</div>
         <div className="chips">
@@ -116,6 +138,16 @@ export default function Workouts({ profile, plan, history }) {
         </button>
       </div>
 
+      {after && (
+        <div className="next-card">
+          <div className="notif-label">{t('nextIs')}</div>
+          <b>{workoutTitle(after.session, t)}</b> · {fmtLong(after.offset + 1)} · {rel(after.offset + 1)}
+          <div className="hint" style={{ margin: '6px 0 0' }}>
+            {t('restRec')}
+          </div>
+        </div>
+      )}
+
       <h2 className="section-title" style={{ marginTop: 24 }}>
         {t('upNext')}
       </h2>
@@ -125,7 +157,7 @@ export default function Workouts({ profile, plan, history }) {
           <span className="list-main">
             <span className="list-title">{workoutTitle(s, t)}</span>
             <span className="list-sub">
-              {s.exercises.length} {t('exercisesCount')} · ~{s.minutes} {t('min')}
+              {rel(offOf(s))} · {s.exercises.length} {t('exercisesCount')} · ~{s.minutes} {t('min')}
             </span>
           </span>
           <span className="list-arrow">›</span>

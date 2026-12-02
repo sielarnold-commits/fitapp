@@ -1,10 +1,10 @@
 import { useLang } from './i18n.jsx'
-import { computeStats, heatmap, metAchievements, ACHIEVEMENTS, loadAch } from './stats.js'
+import { computeStats, calendar, metAchievements, ACHIEVEMENTS, loadAch } from './stats.js'
 
 export default function ProfileStats({ history, profile }) {
   const { t } = useLang()
   const s = computeStats(history, profile)
-  const weeks = heatmap(history, profile)
+  const cells = calendar(history, profile)
 
   const earned = { ...(loadAch() || {}) }
   metAchievements(s).forEach((id) => {
@@ -47,16 +47,34 @@ export default function ProfileStats({ history, profile }) {
       </div>
 
       <h2 className="section-title" style={{ marginTop: 24 }}>
-        {t('heatTitle')}
+        {t('calTitle')}
       </h2>
-      <div className="heat">
-        {weeks.flat().map((c) => (
-          <i
-            key={c.key}
-            title={c.key}
-            className={c.future ? 'fut' : c.on ? 'on' : c.planned ? 'plan' : ''}
-          />
-        ))}
+      <div className="cal">
+        <div className="cal-head">
+          {[1, 2, 3, 4, 5, 6, 7].map((d) => (
+            <span key={d}>{t('d' + d)}</span>
+          ))}
+        </div>
+        <div className="cal-grid">
+          {cells.map((c) => (
+            <div
+              key={c.key}
+              className={
+                'cal-day' +
+                (c.on ? ' on' : '') +
+                (c.future ? ' fut' : '') +
+                (c.planned && !c.on ? ' plan' : '') +
+                (c.today ? ' today' : '')
+              }
+            >
+              {c.num}
+            </div>
+          ))}
+        </div>
+        <div className="cal-legend">
+          <span className="lg on" /> {t('calDone')}
+          <span className="lg plan" /> {t('calPlan')}
+        </div>
       </div>
 
       <h2 className="section-title" style={{ marginTop: 24 }}>
