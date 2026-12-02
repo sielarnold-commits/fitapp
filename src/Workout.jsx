@@ -5,9 +5,11 @@ import { EX_BY_ID } from './exercises.js'
 import { workoutTitle, nextSession } from './plan.js'
 import Confetti from './Confetti.jsx'
 import { shareCard } from './share.js'
+import WeightModal from './WeightModal.jsx'
 import { dateKey, loadWip, saveWip } from './history.js'
 import {
   weightKind,
+  weightKinds,
   loadWeights,
   saveWeights,
   getWeight,
@@ -56,33 +58,6 @@ function notify() {
   } catch (e) {}
 }
 
-function Stepper({ label, value, step, onChange }) {
-  return (
-    <div className="stepper">
-      <span className="stepper-label">{label}</span>
-      <div className="stepper-ctl">
-        <button type="button" onClick={() => onChange(Math.max(0, r2(value - step)))}>
-          −
-        </button>
-        <input
-          type="number"
-          inputMode="decimal"
-          min="0"
-          step="any"
-          value={value}
-          onChange={(ev) => {
-            const v = parseFloat(String(ev.target.value).replace(',', '.'))
-            onChange(isNaN(v) ? 0 : Math.max(0, v))
-          }}
-        />
-        <button type="button" onClick={() => onChange(r2(value + step))}>
-          +
-        </button>
-      </div>
-    </div>
-  )
-}
-
 export default function Workout({ plan, onFinish }) {
   const { id } = useParams()
   const { lang, t } = useLang()
@@ -98,6 +73,7 @@ export default function Workout({ plan, onFinish }) {
   const [rest, setRest] = useState(null)
   const [now, setNow] = useState(Date.now())
   const [summary, setSummary] = useState(null)
+  const [editing, setEditing] = useState(null)
 
   useEffect(() => {
     if (!rest || rest.over) return
@@ -143,9 +119,8 @@ export default function Workout({ plan, onFinish }) {
     }
   }
 
-  const changeWeight = (exId, patch) => {
-    const cur = getWeight(weights, exId)
-    const nw = { ...weights, [exId]: { ...cur, ...patch } }
+  const applyWeight = (exId, w) => {
+    const nw = { ...weights, [exId]: w }
     setWeights(nw)
     saveWeights(nw)
   }
@@ -324,7 +299,7 @@ export default function Workout({ plan, onFinish }) {
         const ex = EX_BY_ID[e.id]
         const arr = getSets(e)
         const isDone = arr.every(Boolean)
-        const kind = weightKind(e.id)
+        const kinds = weightKinds(e.id)
         const w = getWeight(weights, e.id)
         const amount = e.seconds ? e.seconds + ' ' + t('sec') : e.reps
         const pick = picking && picking.exId === e.id ? picking : null
@@ -348,35 +323,17 @@ export default function Workout({ plan, onFinish }) {
               </div>
               <p className="ex-tip">{ex.tip[lang]}</p>
 
-              {kind === 'barbell' && (
-                <div className="wbox">
-                  <Stepper
-                    label={t('barLbl') + ', ' + t('kg')}
-                    value={w.bar}
-                    step={1}
-                    onChange={(v) => changeWeight(e.id, { bar: v })}
-                  />
-                  <Stepper
-                    label={t('sideLbl') + ', ' + t('kg')}
-                    value={w.side}
-                    step={1.25}
-                    onChange={(v) => changeWeight(e.id, { side: v })}
-                  />
-                  <div className="wtotal">
-                    {t('totalLbl')}: <b>{fmtKg(totalKg(e.id, w))} {t('kg')}</b>
+              {kinds.length > 0 && (
+                <div className="wrow">
+                  <div className="wrow-info">
+                    <span className="wrow-lbl">{t('weightLbl')}</span>
+                    <b>
+                      {fmtKg(totalKg(e.id, w))} {t('kg')}
+                    </b>
                   </div>
-                </div>
-              )}
-
-              {kind === 'load' && (
-                <div className="wbox">
-                  <Stepper
-                    label={t('weightLbl') + ', ' + t('kg')}
-                    value={w.kg}
-                    step={1}
-                    onChange={(v) => changeWeight(e.id, { kg: v })}
-                  />
-                  <div className="whint">{t('weightHint')}</div>
+                  <button className="wrow-btn" onClick={() => setEditing(e.id)}>
+                    ⚖️ {t('changeWeight')}
+                  </button>
                 </div>
               )}
 
@@ -429,6 +386,19 @@ export default function Workout({ plan, onFinish }) {
           </div>
         )
       })}
+
+      {editing && (
+        <WeightModal
+          key={editing}
+          exId={editing}
+          value={getWeight(weights, editing)}
+          onClose={() => setEditing(null)}
+          onApply={(nw) => {
+            applyWeight(editing, nw)
+            setEditing(null)
+          }}
+        />
+      )}
 
       <div className="sticky-actions">
         {rest && (
