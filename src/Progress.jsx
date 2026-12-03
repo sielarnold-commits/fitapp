@@ -147,7 +147,11 @@ export default function Progress({ history }) {
         {t('histTitle')}
       </h2>
       {history.map((h) => {
-        const title = t('type_' + h.type) + (h.variant ? ' ' + h.variant : '')
+        const title = h.name
+          ? h.name
+          : h.catalogId
+            ? t('cat_' + h.catalogId)
+            : t('type_' + h.type) + (h.variant ? ' ' + h.variant : '')
         const mins = h.durationSec > 0 ? Math.max(1, Math.round(h.durationSec / 60)) : 0
         return (
           <div key={h.id} className="list-row static">

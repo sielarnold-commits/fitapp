@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import CatalogModal from './CatalogModal.jsx'
 import { useLang } from './i18n.jsx'
 import { nextSession, upcomingSessions, workoutTitle, weekdayNum } from './plan.js'
 import { dateKey, loadWip } from './history.js'
@@ -29,9 +31,10 @@ function Ring({ value, max }) {
   )
 }
 
-export default function Workouts({ profile, plan, history }) {
+export default function Workouts({ profile, plan, history, onApplyTemplate }) {
   const { lang, t } = useLang()
   const nav = useNavigate()
+  const [catalogOpen, setCatalogOpen] = useState(false)
 
   const st = computeStats(history, profile)
   const nxt = nextSession(plan)
@@ -163,6 +166,14 @@ export default function Workouts({ profile, plan, history }) {
           <span className="list-arrow">›</span>
         </button>
       ))}
+
+      <button className="btn ghost wide" onClick={() => setCatalogOpen(true)}>
+        📚 {t('catalogBtn')}
+      </button>
+
+      {catalogOpen && (
+        <CatalogModal plan={plan} onPick={onApplyTemplate} onClose={() => setCatalogOpen(false)} />
+      )}
 
       <p className="total-line">
         {t('totalDone')}: <b>{history.length}</b>

@@ -7,7 +7,8 @@ import Workout from './Workout.jsx'
 import Progress from './Progress.jsx'
 import Measures from './Measures.jsx'
 import { loadProfile, saveProfile, clearProfile } from './store.js'
-import { generatePlan } from './plan.js'
+import { generatePlan, applyOverrides, generateFromSlots, TEMPLATES } from './plan.js'
+import { loadOverrides, saveOverrides, clearOverrides } from './custom.js'
 import { loadHistory, addHistory, clearWip, dateKey } from './history.js'
 import { computeStats, metAchievements, loadAch, saveAch } from './stats.js'
 import ProfileStats from './ProfileStats.jsx'
@@ -77,7 +78,11 @@ export default function App() {
   const { t } = useLang()
   const [profile, setProfile] = useState(() => loadProfile())
   const [history, setHistory] = useState(() => loadHistory())
-  const plan = useMemo(() => (profile ? generatePlan(profile) : []), [profile])
+  const [overrides, setOverrides] = useState(() => loadOverrides())
+  const plan = useMemo(
+    () => (profile ? applyOverrides(generatePlan(profile), overrides) : []),
+    [profile, overrides]
+  )
   const [toast, setToast] = useState(null)
 
   // Новые достижения: сохраняем и показываем поздравление
@@ -108,10 +113,34 @@ export default function App() {
       <Onboarding
         onFinish={(p) => {
           saveProfile(p)
+          clearOverrides()
+          setOverrides({})
           setProfile(p)
         }}
       />
     )
+  }
+
+  const changeOverrides = (next) => {
+    setOverrides(next)
+    saveOverrides(next)
+  }
+  const customizeDay = (dayId, patch) =>
+    changeOverrides({ ...overrides, [dayId]: { ...(overrides[dayId] || {}), ...patch } })
+  const resetDay = (dayId) => {
+    const next = { ...overrides }
+    delete next[dayId]
+    changeOverrides(next)
+  }
+  const applyTemplate = (tplId, dayId) => {
+    const tpl = TEMPLATES.find((x) => x.id === tplId)
+    if (!tpl) return
+    const list = generateFromSlots(profile, tpl, Math.floor(Math.random() * 1000))
+    if (!list.length) {
+      window.alert(t('catalogEmpty'))
+      return
+    }
+    changeOverrides({ ...overrides, [dayId]: { exercises: list, catalogId: tplId } })
   }
 
   const onFinishWorkout = (entry) => {
@@ -142,11 +171,27 @@ export default function App() {
           <Route path="/" element={<Navigate to="/workouts" replace />} />
           <Route
             path="/workouts"
-            element={<Workouts profile={profile} plan={plan} history={history} />}
+            element={
+              <Workouts
+                profile={profile}
+                plan={plan}
+                history={history}
+                onApplyTemplate={applyTemplate}
+              />
+            }
           />
           <Route
             path="/workouts/:id"
-            element={<Workout plan={plan} onFinish={onFinishWorkout} />}
+            element={
+              <Workout
+                plan={plan}
+                profile={profile}
+                onFinish={onFinishWorkout}
+                onCustomize={customizeDay}
+                onResetDay={resetDay}
+                onApplyTemplate={applyTemplate}
+              />
+            }
           />
           <Route path="/progress" element={<Progress history={history} />} />
           <Route path="/measures" element={<Measures />} />

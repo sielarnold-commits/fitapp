@@ -38,7 +38,7 @@ function params(goal, level) {
   return { ...base, sets }
 }
 
-function buildExercise(ex, goal, level) {
+export function buildExercise(ex, goal, level) {
   const p = params(goal, level)
   const loaded = ex.eq.length > 0
 
@@ -57,7 +57,7 @@ function buildExercise(ex, goal, level) {
   return { id: ex.id, sets: p.sets, reps, rest: Math.min(p.rest, 90) }
 }
 
-function estimateMinutes(list) {
+export function estimateMinutes(list) {
   let sec = 0
   for (const e of list) {
     const work = e.seconds ? e.seconds : e.reps * 4
@@ -148,5 +148,73 @@ export function upcomingSessions(plan, current) {
 }
 
 export function workoutTitle(session, t) {
+  if (session.name) return session.name
+  if (session.catalogId) return t('cat_' + session.catalogId)
   return t('type_' + session.type) + (session.variant ? ' ' + session.variant : '')
+}
+
+// ---------- Каталог готовых тренировок ----------
+// slots: какие группы мышц по порядку; goal: своя цель; bwOnly: только свой вес
+export const TEMPLATES = [
+  { id: 'fullbody', icon: '🏋️', slots: ['legs', 'chest', 'back', 'shoulders', 'core'] },
+  { id: 'push', icon: '🫸', slots: ['chest', 'shoulders', 'chest', 'triceps'] },
+  { id: 'pull', icon: '🧗', slots: ['back', 'back', 'biceps', 'core'] },
+  { id: 'legs', icon: '🦵', slots: ['legs', 'legs', 'legs', 'core'] },
+  { id: 'upper', icon: '💪', slots: ['chest', 'back', 'shoulders', 'biceps', 'triceps'] },
+  { id: 'lower', icon: '🍑', slots: ['legs', 'legs', 'legs', 'legs', 'core'] },
+  { id: 'chest_triceps', icon: '🔱', slots: ['chest', 'chest', 'chest', 'triceps', 'triceps'] },
+  { id: 'back_biceps', icon: '🦅', slots: ['back', 'back', 'back', 'biceps', 'biceps'] },
+  { id: 'shoulders_arms', icon: '🎯', slots: ['shoulders', 'shoulders', 'biceps', 'triceps', 'biceps', 'triceps'] },
+  { id: 'arms', icon: '🦾', slots: ['biceps', 'triceps', 'biceps', 'triceps'] },
+  { id: 'core', icon: '🔥', slots: ['core', 'core', 'core', 'core', 'core'] },
+  { id: 'home', icon: '🏠', slots: ['legs', 'chest', 'back', 'shoulders', 'core'], bwOnly: true },
+  { id: 'fatburn', icon: '⚡', goal: 'lose', slots: ['legs', 'chest', 'back', 'shoulders', 'core', 'legs'] },
+  { id: 'strength', icon: '🏆', goal: 'strength', slots: ['legs', 'chest', 'back', 'shoulders'] },
+  { id: 'express', icon: '⏱️', slots: ['legs', 'chest', 'back'] },
+]
+
+// Собирает упражнения по шаблону с учётом оборудования человека
+export function generateFromSlots(profile, tpl, seed = 0) {
+  const equipment = profile.equipment || []
+  const goal = tpl.goal || profile.goal
+  const pool = {}
+  for (const ex of EXERCISES) {
+    const ok = tpl.bwOnly ? ex.eq.length === 0 : isAvailable(ex, equipment)
+    if (ok) {
+      if (!pool[ex.m]) pool[ex.m] = []
+      pool[ex.m].push(ex)
+    }
+  }
+  const used = new Set()
+  const out = []
+  for (const m of tpl.slots) {
+    const cands = pool[m]
+    if (!cands || !cands.length) continue
+    const start = seed % cands.length
+    for (let k = 0; k < cands.length; k++) {
+      const c = cands[(start + k) % cands.length]
+      if (!used.has(c.id)) {
+        used.add(c.id)
+        out.push(buildExercise(c, goal, profile.level))
+        break
+      }
+    }
+  }
+  return out
+}
+
+// Накладывает ручные изменения человека на автоматический план
+export function applyOverrides(plan, overrides) {
+  return plan.map((s) => {
+    const o = overrides[s.id]
+    if (!o || !o.exercises || !o.exercises.length) return s
+    return {
+      ...s,
+      exercises: o.exercises,
+      catalogId: o.catalogId || null,
+      name: o.name || '',
+      minutes: estimateMinutes(o.exercises),
+      custom: true,
+    }
+  })
 }

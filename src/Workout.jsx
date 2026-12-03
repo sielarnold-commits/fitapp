@@ -2,10 +2,12 @@ import { useState, useEffect } from 'react'
 import { useNavigate, useParams, Navigate } from 'react-router-dom'
 import { useLang } from './i18n.jsx'
 import { EX_BY_ID } from './exercises.js'
-import { workoutTitle, nextSession } from './plan.js'
+import { workoutTitle, nextSession, buildExercise } from './plan.js'
 import Confetti from './Confetti.jsx'
 import { shareCard } from './share.js'
 import WeightModal from './WeightModal.jsx'
+import ExercisePicker from './ExercisePicker.jsx'
+import CatalogModal from './CatalogModal.jsx'
 import { dateKey, loadWip, saveWip } from './history.js'
 import {
   weightKind,
@@ -58,7 +60,24 @@ function notify() {
   } catch (e) {}
 }
 
-export default function Workout({ plan, onFinish }) {
+function EditStep({ label, value, step, min, max, onChange }) {
+  return (
+    <div className="es">
+      <span className="es-lbl">{label}</span>
+      <div className="es-ctl">
+        <button type="button" onClick={() => onChange(Math.max(min, value - step))}>
+          −
+        </button>
+        <b>{value}</b>
+        <button type="button" onClick={() => onChange(Math.min(max, value + step))}>
+          +
+        </button>
+      </div>
+    </div>
+  )
+}
+
+export default function Workout({ plan, profile, onFinish, onCustomize, onResetDay, onApplyTemplate }) {
   const { id } = useParams()
   const { lang, t } = useLang()
   const nav = useNavigate()
@@ -74,6 +93,9 @@ export default function Workout({ plan, onFinish }) {
   const [now, setNow] = useState(Date.now())
   const [summary, setSummary] = useState(null)
   const [editing, setEditing] = useState(null)
+  const [edit, setEdit] = useState(false)
+  const [picker, setPicker] = useState(null)
+  const [catalogOpen, setCatalogOpen] = useState(false)
 
   useEffect(() => {
     if (!rest || rest.over) return
@@ -125,6 +147,38 @@ export default function Workout({ plan, onFinish }) {
     saveWeights(nw)
   }
 
+  // ---- свои изменения тренировки ----
+  const updateExercises = (list) => onCustomize(session.id, { exercises: list })
+  const patchEx = (idx, patch) =>
+    updateExercises(session.exercises.map((x, i) => (i === idx ? { ...x, ...patch } : x)))
+  const moveEx = (idx, dir) => {
+    const list = [...session.exercises]
+    const j = idx + dir
+    if (j < 0 || j >= list.length) return
+    ;[list[idx], list[j]] = [list[j], list[idx]]
+    updateExercises(list)
+  }
+  const removeEx = (idx) => {
+    if (session.exercises.length <= 1) {
+      window.alert(t('cannotRemove'))
+      return
+    }
+    updateExercises(session.exercises.filter((_, i) => i !== idx))
+  }
+  const pickExercise = (ex) => {
+    const nb = buildExercise(ex, profile.goal, profile.level)
+    if (picker.mode === 'add') {
+      updateExercises([...session.exercises, nb])
+    } else {
+      const old = session.exercises[picker.index]
+      const merged = { ...nb, sets: old.sets, rest: old.rest }
+      if (old.reps && nb.reps) merged.reps = old.reps
+      if (old.seconds && nb.seconds) merged.seconds = old.seconds
+      updateExercises(session.exercises.map((x, i) => (i === picker.index ? merged : x)))
+    }
+    setPicker(null)
+  }
+
   const finish = () => {
     if (doneSets === 0) return
     const doneEx = session.exercises.filter((e) => getSets(e).every(Boolean)).length
@@ -167,6 +221,8 @@ export default function Workout({ plan, onFinish }) {
       workoutId: session.id,
       type: session.type,
       variant: session.variant,
+      catalogId: session.catalogId || null,
+      name: session.name || '',
       dateKey: dateKey(),
       durationSec,
       doneCount: doneEx,
@@ -274,14 +330,19 @@ export default function Workout({ plan, onFinish }) {
   }
 
   return (
-    <div className="fade">
+    <div className={'fade' + (edit ? ' editing' : '')}>
       <button className="back-link" onClick={() => nav('/workouts')}>
         ‹ {t('back')}
       </button>
 
-      <h1 className="q" style={{ marginTop: 8 }}>
-        {workoutTitle(session, t)}
-      </h1>
+      <div className="title-row">
+        <h1 className="q" style={{ margin: 0 }}>
+          {workoutTitle(session, t)}
+        </h1>
+        <button className={'edit-toggle' + (edit ? ' on' : '')} onClick={() => setEdit(!edit)}>
+          {edit ? '✓ ' + t('editDone') : '✏️ ' + t('editWorkout')}
+        </button>
+      </div>
       <div className="chips">
         <span className="chip">
           ~{session.minutes} {t('min')}
@@ -295,7 +356,7 @@ export default function Workout({ plan, onFinish }) {
         <div className="progress-bar" style={{ width: (doneSets / totalSets) * 100 + '%' }} />
       </div>
 
-      {session.exercises.map((e) => {
+      {session.exercises.map((e, idx) => {
         const ex = EX_BY_ID[e.id]
         const arr = getSets(e)
         const isDone = arr.every(Boolean)
@@ -322,6 +383,65 @@ export default function Workout({ plan, onFinish }) {
                 </span>
               </div>
               <p className="ex-tip">{ex.tip[lang]}</p>
+
+              {edit && (
+                <div className="ex-edit">
+                  <div className="ee-grid">
+                    <EditStep
+                      label={t('setsLbl')}
+                      value={e.sets}
+                      step={1}
+                      min={1}
+                      max={10}
+                      onChange={(v) => patchEx(idx, { sets: v })}
+                    />
+                    {e.seconds ? (
+                      <EditStep
+                        label={t('secLbl')}
+                        value={e.seconds}
+                        step={5}
+                        min={5}
+                        max={600}
+                        onChange={(v) => patchEx(idx, { seconds: v })}
+                      />
+                    ) : (
+                      <EditStep
+                        label={t('repsLbl')}
+                        value={e.reps}
+                        step={1}
+                        min={1}
+                        max={50}
+                        onChange={(v) => patchEx(idx, { reps: v })}
+                      />
+                    )}
+                    <EditStep
+                      label={t('restLbl')}
+                      value={e.rest}
+                      step={15}
+                      min={0}
+                      max={600}
+                      onChange={(v) => patchEx(idx, { rest: v })}
+                    />
+                  </div>
+                  <div className="ee-btns">
+                    <button disabled={idx === 0} onClick={() => moveEx(idx, -1)}>
+                      ↑
+                    </button>
+                    <button
+                      disabled={idx === session.exercises.length - 1}
+                      onClick={() => moveEx(idx, 1)}
+                    >
+                      ↓
+                    </button>
+                    <button className="grow" onClick={() => setPicker({ mode: 'replace', index: idx, muscle: ex.m })}>
+                      ⇄ {t('replaceEx')}
+                    </button>
+                    <button className="danger" onClick={() => removeEx(idx)}>
+                      🗑
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {kinds.length > 0 && (
                 <div className="wrow">
@@ -386,6 +506,45 @@ export default function Workout({ plan, onFinish }) {
           </div>
         )
       })}
+
+      {edit && (
+        <div className="edit-actions">
+          <button className="btn ghost" onClick={() => setPicker({ mode: 'add', muscle: 'all' })}>
+            ＋ {t('addEx')}
+          </button>
+          <button className="btn ghost" onClick={() => setCatalogOpen(true)}>
+            📚 {t('catalogBtn')}
+          </button>
+          {session.custom && (
+            <button
+              className="btn ghost"
+              onClick={() => {
+                if (window.confirm(t('resetConfirm'))) onResetDay(session.id)
+              }}
+            >
+              ↺ {t('resetDay')}
+            </button>
+          )}
+        </div>
+      )}
+
+      {picker && (
+        <ExercisePicker
+          profile={profile}
+          initialMuscle={picker.muscle}
+          onPick={pickExercise}
+          onClose={() => setPicker(null)}
+        />
+      )}
+
+      {catalogOpen && (
+        <CatalogModal
+          plan={plan}
+          targetId={session.id}
+          onPick={onApplyTemplate}
+          onClose={() => setCatalogOpen(false)}
+        />
+      )}
 
       {editing && (
         <WeightModal
