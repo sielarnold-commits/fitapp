@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import CatalogModal from './CatalogModal.jsx'
+import InstallBanner from './InstallBanner.jsx'
 import { useLang } from './i18n.jsx'
 import { nextSession, upcomingSessions, workoutTitle, weekdayNum } from './plan.js'
 import { dateKey, loadWip } from './history.js'
@@ -85,6 +86,7 @@ export default function Workouts({ profile, plan, history, onApplyTemplate }) {
 
   return (
     <div className="fade">
+      <InstallBanner />
       <h1 className="hello">{t('hello')}</h1>
       <p className="hello-goal">
         {t('yourGoal')}: <b>{t('goal_' + profile.goal)}</b>

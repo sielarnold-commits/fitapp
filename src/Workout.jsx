@@ -9,6 +9,8 @@ import WeightModal from './WeightModal.jsx'
 import ExercisePicker from './ExercisePicker.jsx'
 import CatalogModal from './CatalogModal.jsx'
 import ExerciseFigure from './ExerciseFigure.jsx'
+import GuidedTimer from './GuidedTimer.jsx'
+import { buildWarmup, buildStretch, careMinutes } from './warmup.js'
 import { dateKey, loadWip, saveWip } from './history.js'
 import {
   weightKind,
@@ -97,6 +99,9 @@ export default function Workout({ plan, profile, onFinish, onCustomize, onResetD
   const [edit, setEdit] = useState(false)
   const [picker, setPicker] = useState(null)
   const [catalogOpen, setCatalogOpen] = useState(false)
+  const [timerFor, setTimerFor] = useState(null)
+  const [guided, setGuided] = useState(null)
+  const [careDone, setCareDone] = useState({ warm: false, stretch: false })
 
   useEffect(() => {
     if (!rest || rest.over) return
@@ -121,6 +126,10 @@ export default function Workout({ plan, profile, onFinish, onCustomize, onResetD
 
   const totalSets = session.exercises.reduce((s, e) => s + e.sets, 0)
   const doneSets = session.exercises.reduce((s, e) => s + getSets(e).filter(Boolean).length, 0)
+
+  const warm = buildWarmup(session)
+  const stretch = buildStretch(session)
+  const careItems = (list) => list.map((x) => ({ name: x.name[lang], tip: x.tip[lang], seconds: x.seconds }))
 
   const setRating = (e, idx, value) => {
     const arr = getSets(e)
@@ -357,6 +366,22 @@ export default function Workout({ plan, profile, onFinish, onCustomize, onResetD
         <div className="progress-bar" style={{ width: (doneSets / totalSets) * 100 + '%' }} />
       </div>
 
+      {!edit && warm.length > 0 && (
+        <div className={'care-card' + (careDone.warm ? ' done' : '')}>
+          <div className="care-head">
+            <span className="care-ico">🔥</span>
+            <div>
+              <div className="care-title">{t('warmTitle')}</div>
+              <div className="care-sub">{warm.map((x) => x.name[lang]).join(' · ')}</div>
+            </div>
+          </div>
+          <button className="btn ghost care-btn" onClick={() => setGuided('warm')}>
+            {careDone.warm ? '✓ ' : '▶ '}
+            {t('careStart')} · ~{careMinutes(warm)} {t('min')}
+          </button>
+        </div>
+      )}
+
       {session.exercises.map((e, idx) => {
         const ex = EX_BY_ID[e.id]
         const arr = getSets(e)
@@ -467,7 +492,11 @@ export default function Workout({ plan, profile, onFinish, onCustomize, onResetD
                       (r ? ' on ' + r : '') +
                       (pick && pick.idx === i ? ' sel' : '')
                     }
-                    onClick={() => setPicking({ exId: e.id, idx: i })}
+                    onClick={() =>
+                      e.seconds && !r
+                        ? setTimerFor({ e, idx: i })
+                        : setPicking({ exId: e.id, idx: i })
+                    }
                   >
                     {r ? RATE_ICON[r] : i + 1}
                   </button>
@@ -510,6 +539,22 @@ export default function Workout({ plan, profile, onFinish, onCustomize, onResetD
         )
       })}
 
+      {!edit && stretch.length > 0 && (
+        <div className={'care-card' + (careDone.stretch ? ' done' : '')}>
+          <div className="care-head">
+            <span className="care-ico">🧘</span>
+            <div>
+              <div className="care-title">{t('stretchTitle')}</div>
+              <div className="care-sub">{stretch.map((x) => x.name[lang]).join(' · ')}</div>
+            </div>
+          </div>
+          <button className="btn ghost care-btn" onClick={() => setGuided('stretch')}>
+            {careDone.stretch ? '✓ ' : '▶ '}
+            {t('careStart')} · ~{careMinutes(stretch)} {t('min')}
+          </button>
+        </div>
+      )}
+
       {edit && (
         <div className="edit-actions">
           <button className="btn ghost" onClick={() => setPicker({ mode: 'add', muscle: 'all' })}>
@@ -546,6 +591,35 @@ export default function Workout({ plan, profile, onFinish, onCustomize, onResetD
           targetId={session.id}
           onPick={onApplyTemplate}
           onClose={() => setCatalogOpen(false)}
+        />
+      )}
+
+      {timerFor && (
+        <GuidedTimer
+          items={[
+            {
+              exId: timerFor.e.id,
+              name: EX_BY_ID[timerFor.e.id].n[lang],
+              tip: EX_BY_ID[timerFor.e.id].tip[lang],
+              seconds: timerFor.e.seconds,
+            },
+          ]}
+          onClose={() => setTimerFor(null)}
+          onDone={() => {
+            setPicking({ exId: timerFor.e.id, idx: timerFor.idx })
+            setTimerFor(null)
+          }}
+        />
+      )}
+
+      {guided && (
+        <GuidedTimer
+          items={careItems(guided === 'warm' ? warm : stretch)}
+          onClose={() => setGuided(null)}
+          onDone={() => {
+            setCareDone((c) => ({ ...c, [guided]: true }))
+            setGuided(null)
+          }}
         />
       )}
 
