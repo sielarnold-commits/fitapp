@@ -48,7 +48,7 @@ export function levelOf(xp) {
   return { level: n, base: 50 * n * (n - 1), next: 50 * (n + 1) * n }
 }
 
-function plus10(history) {
+function bestGain(history) {
   const first = {}
   const max = {}
   history
@@ -62,7 +62,11 @@ function plus10(history) {
         }
       })
     )
-  return Object.keys(max).some((id) => max[id] - first[id] >= 10)
+  let gain = 0
+  Object.keys(max).forEach((id) => {
+    gain = Math.max(gain, max[id] - first[id])
+  })
+  return Math.round(gain * 100) / 100
 }
 
 export function computeStats(history, profile, today = new Date()) {
@@ -77,7 +81,7 @@ export function computeStats(history, profile, today = new Date()) {
     level: levelOf(xp),
     weekDone: week.done,
     weekGoal: week.goal,
-    plus10: plus10(history),
+    gain: bestGain(history),
   }
 }
 
@@ -100,22 +104,28 @@ export function heatmap(history, profile, nWeeks = 12, today = new Date()) {
   return out
 }
 
+// goal: сколько нужно набрать, val: сколько уже есть, unit: подпись единицы
 export const ACHIEVEMENTS = [
-  { id: 'w1', icon: '🥇', test: (s) => s.workouts >= 1 },
-  { id: 'w10', icon: '💪', test: (s) => s.workouts >= 10 },
-  { id: 'w25', icon: '🏅', test: (s) => s.workouts >= 25 },
-  { id: 'w50', icon: '🏆', test: (s) => s.workouts >= 50 },
-  { id: 's3', icon: '🔥', test: (s) => s.streak >= 3 },
-  { id: 's7', icon: '⚡', test: (s) => s.streak >= 7 },
-  { id: 's14', icon: '🚀', test: (s) => s.streak >= 14 },
-  { id: 's30', icon: '👑', test: (s) => s.streak >= 30 },
-  { id: 't1', icon: '🏗️', test: (s) => s.tonnage >= 1000 },
-  { id: 't10', icon: '🦍', test: (s) => s.tonnage >= 10000 },
-  { id: 'p10', icon: '📈', test: (s) => s.plus10 },
+  { id: 'w1', icon: '🥇', goal: 1, unit: 'workouts', val: (s) => s.workouts },
+  { id: 'w10', icon: '💪', goal: 10, unit: 'workouts', val: (s) => s.workouts },
+  { id: 'w25', icon: '🏅', goal: 25, unit: 'workouts', val: (s) => s.workouts },
+  { id: 'w50', icon: '🏆', goal: 50, unit: 'workouts', val: (s) => s.workouts },
+  { id: 's3', icon: '🔥', goal: 3, unit: 'streak', val: (s) => s.streak },
+  { id: 's7', icon: '⚡', goal: 7, unit: 'streak', val: (s) => s.streak },
+  { id: 's14', icon: '🚀', goal: 14, unit: 'streak', val: (s) => s.streak },
+  { id: 's30', icon: '👑', goal: 30, unit: 'streak', val: (s) => s.streak },
+  { id: 't1', icon: '🏗️', goal: 1000, unit: 'kg', val: (s) => s.tonnage },
+  { id: 't10', icon: '🦍', goal: 10000, unit: 'kg', val: (s) => s.tonnage },
+  { id: 'p10', icon: '📈', goal: 10, unit: 'kg', val: (s) => s.gain },
 ]
 
+export function progressOf(a, s) {
+  const val = Math.min(a.goal, Math.max(0, Math.round(a.val(s) * 100) / 100))
+  return { val, goal: a.goal, left: Math.round((a.goal - val) * 100) / 100, frac: val / a.goal }
+}
+
 export function metAchievements(s) {
-  return ACHIEVEMENTS.filter((a) => a.test(s)).map((a) => a.id)
+  return ACHIEVEMENTS.filter((a) => a.val(s) >= a.goal).map((a) => a.id)
 }
 
 // Полученные достижения хранятся, чтобы не пропадали при сбросе серии

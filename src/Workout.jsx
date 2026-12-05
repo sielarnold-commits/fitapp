@@ -10,6 +10,7 @@ import ExercisePicker from './ExercisePicker.jsx'
 import CatalogModal from './CatalogModal.jsx'
 import ExerciseFigure from './ExerciseFigure.jsx'
 import GuidedTimer from './GuidedTimer.jsx'
+import { useMusic } from './Music.jsx'
 import { buildWarmup, buildStretch, careMinutes } from './warmup.js'
 import { dateKey, loadWip, saveWip } from './history.js'
 import {
@@ -84,6 +85,7 @@ export default function Workout({ plan, profile, onFinish, onCustomize, onResetD
   const { id } = useParams()
   const { lang, t } = useLang()
   const nav = useNavigate()
+  const music = useMusic()
   const session = plan.find((s) => s.id === id)
 
   const saved = loadWip()
@@ -349,9 +351,14 @@ export default function Workout({ plan, profile, onFinish, onCustomize, onResetD
         <h1 className="q" style={{ margin: 0 }}>
           {workoutTitle(session, t)}
         </h1>
-        <button className={'edit-toggle' + (edit ? ' on' : '')} onClick={() => setEdit(!edit)}>
-          {edit ? '✓ ' + t('editDone') : '✏️ ' + t('editWorkout')}
-        </button>
+        <div className="title-btns">
+          <button className="edit-toggle" onClick={music.openModal} aria-label={t('musicTitle')}>
+            🎵
+          </button>
+          <button className={'edit-toggle' + (edit ? ' on' : '')} onClick={() => setEdit(!edit)}>
+            {edit ? '✓ ' + t('editDone') : '✏️ ' + t('editWorkout')}
+          </button>
+        </div>
       </div>
       <div className="chips">
         <span className="chip">

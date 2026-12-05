@@ -13,6 +13,8 @@ import { loadHistory, addHistory, clearWip, dateKey } from './history.js'
 import { computeStats, metAchievements, loadAch, saveAch } from './stats.js'
 import ProfileStats from './ProfileStats.jsx'
 import CoachTone from './CoachTone.jsx'
+import CoachChat from './CoachChat.jsx'
+import { MiniPlayer, MusicModal } from './Music.jsx'
 import Confetti from './Confetti.jsx'
 
 function Placeholder({ icon, text }) {
@@ -132,15 +134,16 @@ export default function App() {
     delete next[dayId]
     changeOverrides(next)
   }
-  const applyTemplate = (tplId, dayId) => {
+  const applyTemplate = (tplId, dayId, silent) => {
     const tpl = TEMPLATES.find((x) => x.id === tplId)
-    if (!tpl) return
+    if (!tpl) return false
     const list = generateFromSlots(profile, tpl, Math.floor(Math.random() * 1000))
     if (!list.length) {
-      window.alert(t('catalogEmpty'))
-      return
+      if (!silent) window.alert(t('catalogEmpty'))
+      return false
     }
     changeOverrides({ ...overrides, [dayId]: { exercises: list, catalogId: tplId } })
+    return true
   }
 
   const onFinishWorkout = (entry) => {
@@ -210,6 +213,17 @@ export default function App() {
           />
         </Routes>
       </main>
+
+      <MiniPlayer />
+      <MusicModal />
+
+      <CoachChat
+        plan={plan}
+        profile={profile}
+        onCustomize={customizeDay}
+        onApplyTemplate={applyTemplate}
+        onResetDay={resetDay}
+      />
 
       <nav className="tabbar">
         {tabs.map((tab) => (
