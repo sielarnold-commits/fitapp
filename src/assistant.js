@@ -224,6 +224,30 @@ export function handle(raw, env) {
     if (re(n, /(включи|постав|запусти|открой|хочу|давай|play|open|start|turn on)/)) { act.openMusic(); return tr('Открываю музыку. Найди трек или выбери из избранного.', 'Opening music. Find a track or pick one from favorites.') }
   }
 
+  // 2г. Короткие подбадривания без слова «тренировка»
+  if (re(n, /^((давай|открывай|открой|поехали|го|старт|начинай|погнали|let s go|lets go|go|start)( |$))+$/) && session) {
+    act.navigate('/workouts/' + session.id)
+    return tr('Открываю тренировку: ' + title(session) + '. Вперёд.', 'Opening the workout: ' + title(session) + '. Go.')
+  }
+
+  // 2д. Разговор: отвечаем коротко, а если подключена нейросеть, она поболтает по-настоящему
+  if (re(n, /(как дела|как ты|как жизнь|how are you)/)) {
+    const hy = {
+      soft: tr('Всё хорошо, спасибо. А как у тебя настрой на тренировку?', 'I am fine, thanks. How is your mood for training?'),
+      hard: tr('Нормально. Главное, как у тебя с тренировкой.', 'Fine. What matters is how your training is going.'),
+      sergeant: tr('Службу несу! А ты сегодня тренировался, боец?', 'Serving! Did you train today, soldier?'),
+    }
+    if (env.flags) env.flags.unknown = true
+    return hy[tone] || hy.hard
+  }
+  if (re(n, /(кто ты|ты кто|ты бот|ты ии|ты человек|who are you|are you a bot|are you ai)/)) {
+    return tr('Я тренер внутри FitApp. Меняю тренировки по команде, мотивирую и отвечаю на вопросы о тренировках.', 'I am the coach inside FitApp. I change workouts on command, motivate you and answer training questions.')
+  }
+  if (re(n, /(просто общаться|поболтать|поболтаем|поговорим|давай пообщаемся|пообщаться|chat with me|just talk|can we talk)/)) {
+    if (env.flags) env.flags.unknown = true
+    return tr('Давай. Спрашивай про тренировки, технику, отдых и мотивацию. Если я не понимаю, скажи «помощь».', 'Sure. Ask about training, technique, rest and motivation. If I do not get it, say "help".')
+  }
+
   // 3. Переходы по приложению
   const target = session
   if (re(n, /(начн|старт|поехали|запусти|start|begin)/) && has(n, 'тренировк', 'workout')) {
@@ -303,7 +327,7 @@ export function handle(raw, env) {
     const parts = target.exercises.slice(0, 7).map((e) => exName(e.id) + ' ' + e.sets + (e.seconds ? ' × ' + e.seconds + tr(' сек', ' sec') : ' × ' + e.reps))
     return title(target) + ': ' + parts.join('; ') + '.'
   }
-  if (re(n, /(когда|следующ|сегодня|что у меня|какая тренировка|план на|today|next workout|when|what do i have)/)) {
+  if (re(n, /(что у меня|какая тренировка|какая у меня тренировка|план на сегодня|что на сегодня|что сегодня|тренировка сегодня|следующая тренировка|когда (следующ|тренировк|у меня|мне)|today|next workout|when is|what do i have)/)) {
     const nx = nextSession(plan)
     if (!nx) return tr('Плана пока нет.', 'No plan yet.')
     const s = nx.session
@@ -469,6 +493,7 @@ export function handle(raw, env) {
     return ack() + ' ' + tr('Добавил «' + ex.n.ru + '» в конец тренировки.', 'Added "' + ex.n.en + '" to the end of the workout.')
   }
 
+  if (env.flags) env.flags.unknown = true
   return tr(
     'Не понял. Попробуй: «добавь подход», «поставь отдых 90 секунд», «убери жим», «замени приседания на выпады», «что у меня сегодня». Скажи «помощь», чтобы услышать всё.',
     'I did not get that. Try: "add a set", "set rest 90 seconds", "remove bench press", "replace squats with lunges", "what do I have today". Say "help" to hear everything.'

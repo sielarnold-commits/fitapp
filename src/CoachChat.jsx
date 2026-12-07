@@ -2,7 +2,10 @@ import { useState, useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useLang } from './i18n.jsx'
 import { handle } from './assistant.js'
-import { nextSession } from './plan.js'
+import { nextSession, workoutTitle } from './plan.js'
+import { EX_BY_ID } from './exercises.js'
+import { askAI, aiEnabled } from './ai.js'
+import { loadVoiceCfg, saveVoiceCfg, listVoices, bestVoice } from './voice.js'
 import { loadNotif, saveNotif } from './notify.js'
 import { useMusic } from './Music.jsx'
 
@@ -23,6 +26,10 @@ export default function CoachChat({ plan, profile, onCustomize, onApplyTemplate,
   const [text, setText] = useState('')
   const [listening, setListening] = useState(false)
   const [micErr, setMicErr] = useState('')
+  const [typing, setTyping] = useState(false)
+  const [showVoice, setShowVoice] = useState(false)
+  const [cfg, setCfg] = useState(() => loadVoiceCfg())
+  const [voices, setVoices] = useState([])
   const [voiceOn, setVoiceOn] = useState(() => {
     try {
       return localStorage.getItem('coachVoice') !== '0'
@@ -40,7 +47,16 @@ export default function CoachChat({ plan, profile, onCustomize, onApplyTemplate,
 
   useEffect(() => {
     if (endRef.current) endRef.current.scrollIntoView({ block: 'end' })
-  }, [msgs, listening, open])
+  }, [msgs, listening, open, typing])
+
+  useEffect(() => {
+    if (!canSpeak) return
+    const load = () => setVoices(listVoices(lang))
+    load()
+    window.speechSynthesis.addEventListener('voiceschanged', load)
+    return () => window.speechSynthesis.removeEventListener('voiceschanged', load)
+    // eslint-disable-next-line
+  }, [lang])
 
   // Текущая тренировка: открытая на экране или ближайшая
   const m = loc.pathname.match(/^\/workouts\/(d\d)$/)
@@ -53,21 +69,26 @@ export default function CoachChat({ plan, profile, onCustomize, onApplyTemplate,
     setMsgs((list) => [...list, { id: idRef.current, from, text: msg }])
   }
 
-  const speak = (s) => {
-    if (!voiceOn || !canSpeak) return
+  const speak = (s, force) => {
+    if ((!voiceOn && !force) || !canSpeak) return
     try {
       window.speechSynthesis.cancel()
       const u = new SpeechSynthesisUtterance(s.replace(EMOJI, ''))
       u.lang = lang === 'ru' ? 'ru-RU' : 'en-US'
-      const v = window.speechSynthesis
-        .getVoices()
-        .find((x) => x.lang && x.lang.toLowerCase().startsWith(lang))
+      const v = bestVoice(lang, cfg.uri)
       if (v) u.voice = v
       const tone = loadNotif().tone
-      u.pitch = tone === 'sergeant' ? 0.7 : tone === 'hard' ? 0.85 : 1.05
-      u.rate = tone === 'sergeant' ? 1.1 : 1
+      const factor = tone === 'sergeant' ? 0.8 : tone === 'hard' ? 0.92 : 1.05
+      u.pitch = Math.max(0.1, Math.min(2, cfg.pitch * factor))
+      u.rate = Math.max(0.5, Math.min(2, cfg.rate * (tone === 'sergeant' ? 1.08 : 1)))
       window.speechSynthesis.speak(u)
     } catch (e) {}
+  }
+
+  const changeCfg = (patch) => {
+    const next = { ...cfg, ...patch }
+    setCfg(next)
+    saveVoiceCfg(next)
   }
 
   const stopAll = () => {
@@ -90,11 +111,12 @@ export default function CoachChat({ plan, profile, onCustomize, onApplyTemplate,
     setOpen(false)
   }
 
-  const send = (raw) => {
+  const send = async (raw) => {
     const q = String(raw || '').trim()
     if (!q) return
     add('user', q)
     setText('')
+    const flags = {}
     let reply
     try {
       reply = handle(q, {
@@ -104,6 +126,7 @@ export default function CoachChat({ plan, profile, onCustomize, onApplyTemplate,
         plan,
         profile,
         t,
+        flags,
         act: {
           customize: onCustomize,
           applyTemplate: (tplId, dayId) => onApplyTemplate(tplId, dayId, true),
@@ -121,6 +144,32 @@ export default function CoachChat({ plan, profile, onCustomize, onApplyTemplate,
     } catch (e) {
       reply = lang === 'ru' ? 'Что-то пошло не так. Попробуй ещё раз.' : 'Something went wrong. Try again.'
     }
+
+    // Команда не распознана: спрашиваем нейросеть (если она подключена)
+    if (flags.unknown && aiEnabled()) {
+      setTyping(true)
+      try {
+        const hist = [...msgs, { from: 'user', text: q }]
+          .slice(-7)
+          .map((m) => ({ role: m.from === 'user' ? 'user' : 'assistant', content: m.text }))
+        const ctx = [
+          t('lblGoal') + ': ' + t('goal_' + profile.goal),
+          t('lblLevel') + ': ' + t('level_' + profile.level),
+          session
+            ? workoutTitle(session, t) + ' (' + session.exercises.map((e) => EX_BY_ID[e.id].n[lang]).join(', ') + ')'
+            : '',
+        ]
+          .filter(Boolean)
+          .join('; ')
+        reply = await askAI({ messages: hist, lang, tone: loadNotif().tone, ctx })
+      } catch (e) {
+        if (e && (e.message === 'limit' || e.message === 'fail' || e.name === 'AbortError')) {
+          reply = reply + ' ' + (e.message === 'limit' ? t('aiLimit') : t('aiFail'))
+        }
+      }
+      setTyping(false)
+    }
+
     add('coach', reply)
     speak(reply)
   }
@@ -185,6 +234,11 @@ export default function CoachChat({ plan, profile, onCustomize, onApplyTemplate,
               <span className="chat-title">🥊 {t('coachName')}</span>
               <div className="chat-head-btns">
                 {canSpeak && (
+                  <button className={'chat-voice' + (showVoice ? ' on' : '')} onClick={() => setShowVoice(!showVoice)} aria-label={t('voiceSettings')}>
+                    ⚙️
+                  </button>
+                )}
+                {canSpeak && (
                   <button
                     className={'chat-voice' + (voiceOn ? ' on' : '')}
                     onClick={toggleVoice}
@@ -199,12 +253,49 @@ export default function CoachChat({ plan, profile, onCustomize, onApplyTemplate,
               </div>
             </div>
 
+            {showVoice && (
+              <div className="voice-panel">
+                {voices.length === 0 ? (
+                  <p className="hint" style={{ margin: 0 }}>{t('voiceNone')}</p>
+                ) : (
+                  <>
+                    <label className="vp-row">
+                      <span>{t('voiceChoose')}</span>
+                      <select
+                        value={cfg.uri || (bestVoice(lang, '') ? bestVoice(lang, '').voiceURI : '')}
+                        onChange={(e) => changeCfg({ uri: e.target.value })}
+                      >
+                        {voices.map((v) => (
+                          <option key={v.voiceURI} value={v.voiceURI}>
+                            {v.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="vp-row">
+                      <span>{t('voiceRate')}: {cfg.rate.toFixed(1)}</span>
+                      <input type="range" min="0.7" max="1.4" step="0.1" value={cfg.rate} onChange={(e) => changeCfg({ rate: Number(e.target.value) })} />
+                    </label>
+                    <label className="vp-row">
+                      <span>{t('voicePitch')}: {cfg.pitch.toFixed(1)}</span>
+                      <input type="range" min="0.6" max="1.4" step="0.1" value={cfg.pitch} onChange={(e) => changeCfg({ pitch: Number(e.target.value) })} />
+                    </label>
+                    <button className="btn ghost" style={{ padding: 10, fontSize: 13 }} onClick={() => speak(t('voiceTestText'), true)}>
+                      🔊 {t('voiceTest')}
+                    </button>
+                  </>
+                )}
+                <p className="hint" style={{ margin: '8px 0 0' }}>{t('voiceHint')}</p>
+              </div>
+            )}
+
             <div className="chat-list">
               {msgs.map((x) => (
                 <div key={x.id} className={'bubble ' + x.from}>
                   {x.text}
                 </div>
               ))}
+              {typing && <div className="bubble coach dim">💭 {t('aiTyping')}</div>}
               {listening && <div className="bubble coach dim">🎙️ {t('coachListening')}</div>}
               {micErr && <div className="form-err">{micErr}</div>}
               <div ref={endRef} />

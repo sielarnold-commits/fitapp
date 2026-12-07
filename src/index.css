@@ -2028,3 +2028,34 @@ button { font-family: inherit; }
 }
 
 .mini-btn.main { color: var(--accent); font-size: 22px; }
+
+/* ===== Часть 17: настройки голоса ===== */
+.voice-panel {
+  margin: 0 14px 6px;
+  padding: 12px;
+  background: #14141a;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.vp-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.vp-row select {
+  height: 40px;
+  padding: 0 8px;
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 14px;
+  font-family: inherit;
+}
+
+.vp-row input[type='range'] { width: 100%; accent-color: var(--accent); }
