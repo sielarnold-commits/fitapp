@@ -43,3 +43,29 @@ export function resizeImage(file, max = 1000) {
     img.src = url
   })
 }
+
+function blobToDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader()
+    r.onload = () => resolve(r.result)
+    r.onerror = reject
+    r.readAsDataURL(blob)
+  })
+}
+
+// Все фото в виде текста (для резервной копии)
+export async function exportPhotos() {
+  const all = await db.photos.toArray()
+  return Promise.all(
+    all.map(async (p) => ({ dateKey: p.dateKey, createdAt: p.createdAt, data: await blobToDataUrl(p.blob) }))
+  )
+}
+
+// Заменяет все фото фотографиями из резервной копии
+export async function replacePhotos(list) {
+  await db.photos.clear()
+  for (const p of list) {
+    const blob = await fetch(p.data).then((r) => r.blob())
+    await db.photos.add({ blob, dateKey: p.dateKey, createdAt: p.createdAt })
+  }
+}

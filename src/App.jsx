@@ -14,6 +14,7 @@ import { computeStats, metAchievements, loadAch, saveAch } from './stats.js'
 import ProfileStats from './ProfileStats.jsx'
 import CoachTone from './CoachTone.jsx'
 import CoachChat from './CoachChat.jsx'
+import Backup from './Backup.jsx'
 import { MiniPlayer, MusicModal } from './Music.jsx'
 import Confetti from './Confetti.jsx'
 
@@ -49,6 +50,10 @@ function Profile({ profile, history, onReset }) {
 
       <div style={{ marginTop: 28 }}>
         <CoachTone />
+      </div>
+
+      <div style={{ marginTop: 28 }}>
+        <Backup />
       </div>
 
       <h2 className="section-title" style={{ marginTop: 28 }}>{t('language')}</h2>
