@@ -3,9 +3,9 @@ const KEY = 'coachVoiceCfg'
 
 export function loadVoiceCfg() {
   try {
-    return { uri: '', rate: 1, pitch: 1, ...JSON.parse(localStorage.getItem(KEY) || '{}') }
+    return { uri: '', rate: 1, pitch: 1, engine: 'system', ...JSON.parse(localStorage.getItem(KEY) || '{}') }
   } catch (e) {
-    return { uri: '', rate: 1, pitch: 1 }
+    return { uri: '', rate: 1, pitch: 1, engine: 'system' }
   }
 }
 

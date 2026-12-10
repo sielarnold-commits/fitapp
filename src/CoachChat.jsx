@@ -6,6 +6,7 @@ import { nextSession, workoutTitle } from './plan.js'
 import { EX_BY_ID } from './exercises.js'
 import { askAI, aiEnabled } from './ai.js'
 import { loadVoiceCfg, saveVoiceCfg, listVoices, bestVoice } from './voice.js'
+import { PIPER_VOICES, isDownloaded, downloadVoice, synth, splitSentences } from './piper.js'
 import { loadNotif, saveNotif } from './notify.js'
 import { useMusic } from './Music.jsx'
 
@@ -30,6 +31,12 @@ export default function CoachChat({ plan, profile, onCustomize, onApplyTemplate,
   const [showVoice, setShowVoice] = useState(false)
   const [cfg, setCfg] = useState(() => loadVoiceCfg())
   const [voices, setVoices] = useState([])
+  const [wantPiper, setWantPiper] = useState(false)
+  const [have, setHave] = useState(false)
+  const [dl, setDl] = useState({ busy: false, pct: 0, err: false })
+  const audioRef = useRef(null)
+  const playId = useRef(0)
+  const pv = cfg['piper_' + lang] || PIPER_VOICES[lang][0].id
   const [voiceOn, setVoiceOn] = useState(() => {
     try {
       return localStorage.getItem('coachVoice') !== '0'
@@ -48,6 +55,18 @@ export default function CoachChat({ plan, profile, onCustomize, onApplyTemplate,
   useEffect(() => {
     if (endRef.current) endRef.current.scrollIntoView({ block: 'end' })
   }, [msgs, listening, open, typing])
+
+  useEffect(() => {
+    if (!showVoice) return
+    let alive = true
+    isDownloaded(pv).then((v) => {
+      if (alive) setHave(v)
+    })
+    return () => {
+      alive = false
+    }
+    // eslint-disable-next-line
+  }, [showVoice, pv])
 
   useEffect(() => {
     if (!canSpeak) return
@@ -69,7 +88,7 @@ export default function CoachChat({ plan, profile, onCustomize, onApplyTemplate,
     setMsgs((list) => [...list, { id: idRef.current, from, text: msg }])
   }
 
-  const speak = (s, force) => {
+  const speakSystem = (s, force) => {
     if ((!voiceOn && !force) || !canSpeak) return
     try {
       window.speechSynthesis.cancel()
@@ -85,6 +104,70 @@ export default function CoachChat({ plan, profile, onCustomize, onApplyTemplate,
     } catch (e) {}
   }
 
+  const stopPiper = () => {
+    playId.current += 1
+    try {
+      if (audioRef.current) {
+        audioRef.current.pause()
+        audioRef.current = null
+      }
+    } catch (e) {}
+  }
+
+  // Естественный голос: озвучиваем по предложениям, следующее готовится, пока играет текущее
+  const speakPiper = async (s) => {
+    stopPiper()
+    const my = playId.current
+    const parts = splitSentences(s.replace(EMOJI, ''))
+    try {
+      const jobs = []
+      jobs[0] = synth(parts[0], pv)
+      for (let i = 0; i < parts.length; i++) {
+        const blob = await jobs[i]
+        if (playId.current !== my) return
+        if (i + 1 < parts.length) jobs[i + 1] = synth(parts[i + 1], pv)
+        await new Promise((resolve) => {
+          const a = new Audio(URL.createObjectURL(blob))
+          audioRef.current = a
+          a.playbackRate = cfg.rate
+          a.onended = () => {
+            URL.revokeObjectURL(a.src)
+            resolve()
+          }
+          a.onerror = resolve
+          a.play().catch(resolve)
+        })
+        if (playId.current !== my) return
+      }
+    } catch (e) {
+      setDl((d) => ({ ...d, err: true }))
+      speakSystem(s, true)
+    }
+  }
+
+  const speak = (s, force) => {
+    if (!voiceOn && !force) return
+    if (cfg.engine === 'piper') speakPiper(s)
+    else speakSystem(s, force)
+  }
+
+  const pickPiper = () => {
+    setWantPiper(true)
+    if (have) changeCfg({ engine: 'piper' })
+  }
+
+  const doDownload = async () => {
+    setDl({ busy: true, pct: 0, err: false })
+    try {
+      await downloadVoice(pv, (p) => setDl((d) => ({ ...d, pct: p })))
+      setHave(true)
+      changeCfg({ engine: 'piper' })
+      setDl({ busy: false, pct: 100, err: false })
+    } catch (e) {
+      setDl({ busy: false, pct: 0, err: true })
+    }
+  }
+
   const changeCfg = (patch) => {
     const next = { ...cfg, ...patch }
     setCfg(next)
@@ -92,6 +175,7 @@ export default function CoachChat({ plan, profile, onCustomize, onApplyTemplate,
   }
 
   const stopAll = () => {
+    stopPiper()
     try {
       if (recRef.current) recRef.current.stop()
     } catch (e) {}
@@ -255,7 +339,49 @@ export default function CoachChat({ plan, profile, onCustomize, onApplyTemplate,
 
             {showVoice && (
               <div className="voice-panel">
-                {voices.length === 0 ? (
+                <div className="segmented" style={{ marginBottom: 10 }}>
+                  <button className={cfg.engine !== 'piper' ? 'active' : ''} onClick={() => changeCfg({ engine: 'system' })}>
+                    {t('engSystem')}
+                  </button>
+                  <button className={cfg.engine === 'piper' || wantPiper ? 'active' : ''} onClick={pickPiper}>
+                    {t('engPiper')}
+                  </button>
+                </div>
+
+                {cfg.engine === 'piper' || wantPiper ? (
+                  <>
+                    <label className="vp-row">
+                      <span>{t('voiceChoose')}</span>
+                      <select value={pv} onChange={(e) => changeCfg({ ['piper_' + lang]: e.target.value })}>
+                        {PIPER_VOICES[lang].map((v) => (
+                          <option key={v.id} value={v.id}>
+                            {v.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    {!have ? (
+                      <>
+                        <p className="hint" style={{ margin: '0 0 8px' }}>{t('piperNeed')}</p>
+                        <button className="btn primary" style={{ padding: 12, fontSize: 14 }} disabled={dl.busy} onClick={doDownload}>
+                          {dl.busy ? t('piperDownloading') + ' ' + dl.pct + '%' : '⬇ ' + t('piperDownload')}
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <p className="hint" style={{ margin: '0 0 8px' }}>✓ {t('piperReady')}</p>
+                        <label className="vp-row">
+                          <span>{t('voiceRate')}: {cfg.rate.toFixed(1)}</span>
+                          <input type="range" min="0.8" max="1.4" step="0.1" value={cfg.rate} onChange={(e) => changeCfg({ rate: Number(e.target.value) })} />
+                        </label>
+                        <button className="btn ghost" style={{ padding: 10, fontSize: 13 }} onClick={() => speak(t('voiceTestText'), true)}>
+                          🔊 {t('voiceTest')}
+                        </button>
+                      </>
+                    )}
+                    {dl.err && <div className="form-err">{t('piperFail')}</div>}
+                  </>
+                ) : voices.length === 0 ? (
                   <p className="hint" style={{ margin: 0 }}>{t('voiceNone')}</p>
                 ) : (
                   <>
@@ -283,9 +409,9 @@ export default function CoachChat({ plan, profile, onCustomize, onApplyTemplate,
                     <button className="btn ghost" style={{ padding: 10, fontSize: 13 }} onClick={() => speak(t('voiceTestText'), true)}>
                       🔊 {t('voiceTest')}
                     </button>
+                    <p className="hint" style={{ margin: '8px 0 0' }}>{t('voiceHint')}</p>
                   </>
                 )}
-                <p className="hint" style={{ margin: '8px 0 0' }}>{t('voiceHint')}</p>
               </div>
             )}
 

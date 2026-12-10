@@ -3,6 +3,9 @@ import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig({
+  optimizeDeps: {
+    exclude: ['@mintplex-labs/piper-tts-web', 'onnxruntime-web'],
+  },
   plugins: [
     react(),
     VitePWA({
