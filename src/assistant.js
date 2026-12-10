@@ -7,6 +7,7 @@ import { pickPhrase } from './reminders.js'
 const STOP = new Set([
   'на', 'и', 'в', 'с', 'из', 'для', 'по', 'мне', 'мою', 'мой', 'это', 'ту', 'эту', 'же', 'бы',
   'the', 'a', 'an', 'to', 'my', 'on', 'of', 'and', 'in', 'for', 'please', 'пожалуйста',
+  'над', 'под', 'при', 'без', 'надо', 'нужно', 'хочу', 'можно',
 ])
 
 const WORDS = {
@@ -14,6 +15,8 @@ const WORDS = {
   семь: 7, восемь: 8, девять: 9, десять: 10, одиннадцать: 11, двенадцать: 12, пятнадцать: 15,
   двадцать: 20, тридцать: 30, сорок: 40, пятьдесят: 50, шестьдесят: 60, семьдесят: 70,
   восемьдесят: 80, девяносто: 90, сто: 100,
+  одного: 1, двух: 2, трех: 3, четырех: 4, пяти: 5, шести: 6, семи: 7, восьми: 8, девяти: 9,
+  десяти: 10, двенадцати: 12, пятнадцати: 15, двадцати: 20, тридцати: 30, сорока: 40, пятидесяти: 50,
   one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
   twelve: 12, fifteen: 15, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, ninety: 90,
 }
@@ -57,11 +60,53 @@ function parseNumber(n) {
   return found ? sum : null
 }
 
+function lev(a, b) {
+  const m = a.length
+  const n = b.length
+  const d = Array.from({ length: m + 1 }, (_, i) => [i])
+  for (let j = 1; j <= n; j++) d[0][j] = j
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
+    }
+  }
+  return d[m][n]
+}
+
 function wordMatch(a, b) {
   if (a === b) return true
+  const L = Math.min(a.length, b.length)
+  if (L >= 3 && (a.includes(b) || b.includes(a))) return true
   let cp = 0
   while (cp < a.length && cp < b.length && a[cp] === b[cp]) cp++
-  return cp >= Math.max(3, Math.min(a.length, b.length) - 1)
+  if (cp >= Math.max(3, L - 1)) return true
+  // опечатки и ошибки распознавания: «лёша» = «лежа»
+  if (L >= 4 && Math.abs(a.length - b.length) <= 1 && lev(a, b) <= (L >= 7 ? 2 : 1)) return true
+  return false
+}
+
+// Группы чисел в тексте: «двадцать пять» = 25, «10» = 10. Возвращает позиции слов.
+function numGroups(toks) {
+  const out = []
+  for (let i = 0; i < toks.length; i++) {
+    const w = toks[i]
+    if (/^\d+$/.test(w)) {
+      out.push({ i, j: i, v: parseInt(w, 10) })
+      continue
+    }
+    if (Object.prototype.hasOwnProperty.call(WORDS, w)) {
+      let v = WORDS[w]
+      let j = i
+      const nx = WORDS[toks[i + 1]]
+      if (nx !== undefined && ((v >= 20 && v % 10 === 0 && nx > 0 && nx < 10) || (v === 100 && nx < 100))) {
+        v += nx
+        j = i + 1
+      }
+      out.push({ i, j, v })
+      i = j
+    }
+  }
+  return out
 }
 
 function nameTokens(ex) {
@@ -248,6 +293,12 @@ export function handle(raw, env) {
     return tr('Давай. Спрашивай про тренировки, технику, отдых и мотивацию. Если я не понимаю, скажи «помощь».', 'Sure. Ask about training, technique, rest and motivation. If I do not get it, say "help".')
   }
 
+  // 2е. Отмена последнего изменения
+  if (re(n, /^(отмени|отмена|верни как было|верни назад|верни обратно|undo|go back)( |$)/) && !has(n, 'автоплан')) {
+    const ok = act.undo ? act.undo() : false
+    return ok ? tr('Вернул как было.', 'Restored the previous version.') : tr('Нечего отменять.', 'Nothing to undo.')
+  }
+
   // 3. Переходы по приложению
   const target = session
   if (re(n, /(начн|старт|поехали|запусти|start|begin)/) && has(n, 'тренировк', 'workout')) {
@@ -370,59 +421,81 @@ export function handle(raw, env) {
   const idxs = mentioned ? [list.findIndex((e) => e.id === mentioned.id)] : list.map((_, i) => i)
   const scope = mentioned ? '«' + mentioned.n[lang] + '»' : tr('во всех упражнениях', 'in all exercises')
 
-  // 7а. Подходы / повторения / отдых / секунды
-  if (isSets || isReps || isRest || (isSec && num)) {
-    if (found.length > 1 && (isSets || isReps || isRest)) {
+  // 7а. Подходы / повторения / отдых / секунды (можно несколько значений в одной фразе)
+  const toks = n.split(' ')
+  const marks = []
+  toks.forEach((w, i) => {
+    const k = /^подход|^sets?$/.test(w) ? 'sets' : /^повтор|^reps?$/.test(w) ? 'reps' : /^отдых|^пауз|^rest$/.test(w) ? 'rest' : /^держ|^hold$/.test(w) ? 'sec' : null
+    if (k) marks.push({ k, i })
+  })
+  if (!marks.some((m) => m.k === 'rest') && mentioned && mentioned.type === 'time') {
+    toks.forEach((w, i) => {
+      if (/^секунд|^sec/.test(w)) marks.push({ k: 'sec', i })
+    })
+    marks.sort((x, y) => x.i - y.i)
+  }
+
+  if (marks.length) {
+    if (found.length > 1) {
       return tr('Уточни, какое именно: ' + found.map((x) => x.n.ru).join(' или ') + '?', 'Which one: ' + found.map((x) => x.n.en).join(' or ') + '?')
     }
-    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
-    const apply = (fn) => save(list.map((e, i) => (idxs.includes(i) ? fn(e) : e)))
-
-    if (isRest) {
-      let val = num
-      if (re(n, /полтор/)) val = 90
-      else if (re(n, /минут|\bmin/) && !re(n, /секунд|\bsec/)) val = (num || 1) * 60
-      if (val !== null && (setVerb || (!inc && !dec))) {
-        const v = clamp(val, 0, 600)
-        apply((e) => ({ ...e, rest: v }))
-        return ack() + ' ' + tr('Отдых ' + scope + ': ' + v + ' секунд.', 'Rest ' + scope + ': ' + v + ' seconds.')
+    const groups = numGroups(toks)
+    const used = new Set()
+    const multi = new Set(marks.map((m) => m.k)).size > 1
+    const changes = {}
+    marks.forEach((m, mi) => {
+      const nextI = marks[mi + 1] ? marks[mi + 1].i : toks.length
+      const cand = groups.filter((x) => x.i > m.i && x.i < nextI && !used.has(x.i))
+      const between = ' ' + toks.slice(m.i + 1, nextI).join(' ') + ' '
+      const trans = /( на | до | to )/.test(between)
+      let g = null
+      if (cand.length && trans) g = cand[cand.length - 1]
+      if (!g) g = groups.find((x) => x.j === m.i - 1 && !used.has(x.i)) || null
+      if (!g && cand.length) g = cand[0]
+      if (g) {
+        used.add(g.i)
+        let v = g.v
+        if (m.k === 'rest' && /( минут| min)/.test(between) && !/( секунд| sec)/.test(between)) v *= 60
+        const mode = trans || multi || setVerb || (!inc && !dec) ? 'set' : 'delta'
+        changes[m.k] = { mode, v, sign: dec && !inc ? -1 : 1 }
+      } else if (inc || dec) {
+        changes[m.k] = { mode: 'delta', v: m.k === 'rest' ? 15 : 1, sign: dec && !inc ? -1 : 1 }
       }
-      const delta = (val !== null ? val : 15) * (dec ? -1 : 1)
-      apply((e) => ({ ...e, rest: clamp(e.rest + delta, 0, 600) }))
-      return ack() + ' ' + tr('Отдых ' + scope + (delta > 0 ? ' длиннее на ' : ' короче на ') + Math.abs(delta) + ' секунд.', 'Rest ' + scope + (delta > 0 ? ' longer by ' : ' shorter by ') + Math.abs(delta) + ' seconds.')
-    }
+    })
 
-    if (isSets) {
-      if (num !== null && (setVerb || (!inc && !dec))) {
-        const v = clamp(num, 1, 10)
-        apply((e) => ({ ...e, sets: v }))
-        return ack() + ' ' + tr('Подходов ' + scope + ': ' + v + '.', 'Sets ' + scope + ': ' + v + '.')
+    if (Object.keys(changes).length) {
+      const notes = []
+      const calc = (cur, ch, lo, hi, label) => {
+        const raw = ch.mode === 'set' ? ch.v : cur + ch.sign * ch.v
+        if (raw > hi) notes.push(label + ' ' + hi + '.')
+        return Math.max(lo, Math.min(hi, raw))
       }
-      const delta = (num !== null ? num : 1) * (dec && !inc ? -1 : 1)
-      apply((e) => ({ ...e, sets: clamp(e.sets + delta, 1, 10) }))
-      return ack() + ' ' + tr('Подходов ' + scope + (delta > 0 ? ' больше на ' : ' меньше на ') + Math.abs(delta) + '.', 'Sets ' + scope + (delta > 0 ? ' up by ' : ' down by ') + Math.abs(delta) + '.')
-    }
-
-    if (isReps) {
-      const timed = mentioned && mentioned.type === 'time'
-      if (timed) return tr('У этого упражнения время, а не повторения. Скажи «держи 45 секунд».', 'This exercise is timed, not reps. Say "hold 45 seconds".')
-      if (num !== null && (setVerb || (!inc && !dec))) {
-        const v = clamp(num, 1, 50)
-        apply((e) => (e.reps ? { ...e, reps: v } : e))
-        return ack() + ' ' + tr('Повторений ' + scope + ': ' + v + '.', 'Reps ' + scope + ': ' + v + '.')
+      const timedOnly = mentioned && mentioned.type === 'time'
+      if (changes.reps && timedOnly) {
+        return tr('У этого упражнения время, а не повторения. Скажи «держи 45 секунд».', 'This exercise is timed, not reps. Say "hold 45 seconds".')
       }
-      const delta = (num !== null ? num : 1) * (dec && !inc ? -1 : 1)
-      apply((e) => (e.reps ? { ...e, reps: clamp(e.reps + delta, 1, 50) } : e))
-      return ack() + ' ' + tr('Повторений ' + scope + (delta > 0 ? ' больше на ' : ' меньше на ') + Math.abs(delta) + '.', 'Reps ' + scope + (delta > 0 ? ' up by ' : ' down by ') + Math.abs(delta) + '.')
-    }
-
-    if (isSec) {
-      const timedIdx = list.map((e, i) => (e.seconds ? i : -1)).filter((i) => i >= 0)
-      const useIdx = mentioned ? idxs.filter((i) => list[i].seconds) : timedIdx
-      if (!useIdx.length) return tr('В этой тренировке нет упражнений на время.', 'There are no timed exercises in this workout.')
-      const v = clamp(num, 5, 600)
-      save(list.map((e, i) => (useIdx.includes(i) ? { ...e, seconds: v } : e)))
-      return ack() + ' ' + tr('Время удержания: ' + v + ' секунд.', 'Hold time: ' + v + ' seconds.')
+      const next = list.map((e, i) => {
+        if (!idxs.includes(i)) return e
+        const x = { ...e }
+        if (changes.sets) x.sets = calc(e.sets, changes.sets, 1, 10, tr('Максимум подходов', 'Max sets'))
+        if (changes.reps && e.reps) x.reps = calc(e.reps, changes.reps, 1, 50, tr('Максимум повторений', 'Max reps'))
+        if (changes.rest) x.rest = calc(e.rest, changes.rest, 0, 600, tr('Максимум отдыха', 'Max rest'))
+        if (changes.sec && e.seconds) x.seconds = calc(e.seconds, changes.sec, 5, 600, tr('Максимум секунд', 'Max seconds'))
+        return x
+      })
+      save(next)
+      const say = []
+      const val = (ch) => (ch.mode === 'set' ? '' : ch.sign > 0 ? '+' : '-') + ch.v
+      if (changes.sets) say.push(tr('подходов: ', 'sets: ') + val(changes.sets))
+      if (changes.reps) say.push(tr('повторений: ', 'reps: ') + val(changes.reps))
+      if (changes.rest) say.push(tr('отдых: ', 'rest: ') + val(changes.rest) + tr(' сек', ' sec'))
+      if (changes.sec) say.push(tr('время: ', 'time: ') + val(changes.sec) + tr(' сек', ' sec'))
+      const noun = mentioned ? '«' + mentioned.n[lang] + '»' : tr('во всех упражнениях', 'in all exercises')
+      let reply = ack() + ' ' + tr('Теперь ' + noun + ': ' + say.join(', ') + '.', 'Now ' + noun + ': ' + say.join(', ') + '.')
+      if (notes.length) {
+        reply += ' ' + notes.join(' ') + (changes.sets && !changes.reps ? tr(' Если хотел 20 повторений, скажи «20 повторений».', ' If you meant 20 reps, say "20 reps".') : '')
+      }
+      return reply
     }
   }
 

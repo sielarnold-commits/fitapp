@@ -11,7 +11,7 @@ const EXTRA = {
     ],
     done: [
       'Сделано. Так выглядит человек, который держит слово.',
-      'Тренировка в кармане. Завтра повторим.',
+      'Тренировка в кармане. Теперь отдых и восстановление.',
       'Отлично. Ещё один день не потерян.',
       'Вот это уже характер. Отдыхай, ты заслужил.',
     ],
@@ -30,7 +30,7 @@ const EXTRA = {
     ],
     done: [
       'Done. That is what a person who keeps their word looks like.',
-      'Workout in the bag. We repeat tomorrow.',
+      'Workout in the bag. Now rest and recover.',
       'Great. One more day not wasted.',
       'Now that is character. Rest, you earned it.',
     ],

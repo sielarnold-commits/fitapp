@@ -47,6 +47,7 @@ export default function CoachChat({ plan, profile, onCustomize, onApplyTemplate,
   const recRef = useRef(null)
   const endRef = useRef(null)
   const idRef = useRef(0)
+  const undoRef = useRef([])
 
   const SR =
     typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition)
@@ -212,7 +213,20 @@ export default function CoachChat({ plan, profile, onCustomize, onApplyTemplate,
         t,
         flags,
         act: {
-          customize: onCustomize,
+          customize: (dayId, patch) => {
+            // запоминаем, как было, чтобы можно было сказать «отмени»
+            const before = plan.find((x) => x.id === dayId)
+            if (before && patch.exercises) {
+              undoRef.current = [...undoRef.current.slice(-9), { id: dayId, exercises: before.exercises.map((e) => ({ ...e })) }]
+            }
+            onCustomize(dayId, patch)
+          },
+          undo: () => {
+            const last = undoRef.current.pop()
+            if (!last) return false
+            onCustomize(last.id, { exercises: last.exercises })
+            return true
+          },
           applyTemplate: (tplId, dayId) => onApplyTemplate(tplId, dayId, true),
           reset: onResetDay,
           navigate: (p) => nav(p),
